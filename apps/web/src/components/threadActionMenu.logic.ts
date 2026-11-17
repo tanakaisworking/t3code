@@ -3,6 +3,7 @@ import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled"
 
 export type ThreadActionMenuId =
   | "find"
+  | "open-beside"
   | "new-thread-on-branch"
   | "filter-by-project"
   | "turn-into-project"
@@ -95,12 +96,15 @@ export interface ThreadActionMenuState {
   readonly canShareWithGuest?: boolean;
   /** A No project thread with its own folder, on a server that can promote it. */
   readonly canTurnIntoProject?: boolean;
+  /** custom: another thread is on screen, so this one can open in its right panel. */
+  readonly canOpenBeside?: boolean;
 }
 
 /** Local navigation, read markers, and copying remain available to read-only clients. */
 export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean {
   return ![
     "find",
+    "open-beside",
     "new-thread-on-branch",
     "project-settings",
     "mark-unread",
@@ -119,6 +123,15 @@ export function buildThreadActionMenuItems(
   const items: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
     ...(state.canFind
       ? [{ id: "find" as const, label: "Find in thread", icon: "text-search" }]
+      : []),
+    ...(state.canOpenBeside
+      ? [
+          {
+            id: "open-beside" as const,
+            label: "Open beside current thread",
+            icon: "message-square",
+          },
+        ]
       : []),
     ...(state.branch
       ? [

@@ -188,6 +188,8 @@ export function useThreadActionMenu(input: {
         case "find":
           onFind?.(threadRef);
           return;
+        case "open-beside":
+          return;
         case "project-settings": {
           const project = projects.find(
             (candidate) =>

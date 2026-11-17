@@ -121,6 +121,7 @@ import {
   getThreadKeysToDeselectAfterDelete,
   useThreadSelectionStore,
 } from "../threadSelectionStore";
+import { useRightPanelStore } from "../rightPanelStore";
 import {
   canTurnThreadIntoProject,
   useAcknowledgeThreadWoke,
@@ -2657,6 +2658,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 canShareWithGuestAtom(threadRef.environmentId),
               ),
               canTurnIntoProject: canTurnThreadIntoProject(threadRef),
+              canOpenBeside:
+                routeThreadRef !== null && scopedThreadKey(routeThreadRef) !== threadKey,
               supports: {
                 settlement: configLoaded,
                 autoSettleOptOut: supportsAutoSettleOptOut,
@@ -2725,6 +2728,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           }
           case "settle":
             attemptSettle(threadRef);
+            return;
+          case "open-beside":
+            if (routeThreadRef !== null) {
+              useRightPanelStore.getState().openThread(routeThreadRef, threadRef);
+            }
             return;
           case "unsettle":
             attemptUnsettle(threadRef);
