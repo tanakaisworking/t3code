@@ -59,12 +59,11 @@ export const installNotificationBadge = Effect.fn("desktop.ipc.installNotificati
         result: Schema.Void,
         handler: (badge) =>
           Effect.sync(() => {
-            if (badge.count > 0 && Electron.BrowserWindow.getFocusedWindow()) clear();
-            else applyNotificationBadge(platform, badge);
+            // custom: keep the badge while focused; the web client clears it per opened thread.
+            applyNotificationBadge(platform, badge);
           }),
       }),
     );
-    yield* app.on("browser-window-focus", clear);
     yield* app.on("before-quit", clear);
     yield* Effect.addFinalizer(() => Effect.sync(clear));
   },

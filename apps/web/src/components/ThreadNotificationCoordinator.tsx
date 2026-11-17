@@ -104,6 +104,14 @@ export function startThreadNotifications(
     if (environmentId === undefined || threadId === undefined) return;
     const opened = threadKey({ environmentId, threadId });
     closeToasts((key) => key === opened);
+    // custom: opening a thread clears only its own desktop notification.
+    const count = pending.size;
+    for (const [tag, entry] of pending) {
+      if (threadKey(entry) !== opened) continue;
+      entry.notification.close();
+      pending.delete(tag);
+    }
+    if (count !== pending.size) setNotificationBadge(pending.size);
   };
   // A notification shown before the tag filter turned on must not stay on screen. While hiding,
   // one whose thread left the live list (archived) cannot be judged, so it closes too.
@@ -202,7 +210,11 @@ export function startThreadNotifications(
     }
     if (
       !hasDesktopNotifications(mode) ||
-      (document.visibilityState === "visible" && document.hasFocus()) ||
+      // custom: notify while the app is focused too, except for the thread on screen.
+      (document.visibilityState === "visible" &&
+        document.hasFocus() &&
+        active.environmentId === environmentId &&
+        active.threadId === thread.id) ||
       typeof Notification === "undefined" ||
       Notification.permission !== "granted"
     )
@@ -398,10 +410,10 @@ export function startThreadNotifications(
     const stops: Array<() => void> = [];
     if (hasDesktopNotifications(nextMode)) {
       const unsubscribeBadgeClear = window.desktopBridge?.onNotificationBadgeClear(clearPending);
-      window.addEventListener("focus", clearPending);
+      window.addEventListener("focus", closeOpenedThreadToasts);
       stops.push(() => {
         unsubscribeBadgeClear?.();
-        window.removeEventListener("focus", clearPending);
+        window.removeEventListener("focus", closeOpenedThreadToasts);
         clearPending();
       });
     }
