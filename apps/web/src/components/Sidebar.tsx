@@ -270,7 +270,7 @@ import {
   type SidebarSweepAction,
 } from "./sidebar/SidebarThreadRow";
 import { SidebarDraftBlock } from "./sidebar/SidebarDraftBlock";
-import { SidebarNewActivityBlock } from "./sidebar/SidebarNewActivityBlock";
+import { SidebarRecentBlock } from "./sidebar/SidebarRecentBlock";
 import {
   SidebarProjectFolderHeader,
   sidebarFolderRowId,
@@ -3486,8 +3486,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       };
                       const from = isContextDrag ? null : (dragState?.activeSection ?? null);
                       const items: ReactNode[] = [
-                        <SidebarNewActivityBlock
-                          key="new-activity"
+                        <SidebarRecentBlock
+                          key="recent"
                           threads={[...pinnedThreads, ...activeThreads, ...workingThreads]}
                           routeThreadKey={routeRowThreadKey}
                           projectByKey={projectByKey}

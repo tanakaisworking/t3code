@@ -11,7 +11,7 @@ import type {
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { lazy, Suspense } from "react";
 import SideChatPane from "./SideChatPane";
-import ThreadPeekPane from "./ThreadPeekPane";
+import ThreadPeekGrid from "./ThreadPeekGrid";
 import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
 import type { ShortcutMatchContext } from "../../keybindings";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
@@ -186,15 +186,7 @@ export function RightPanelSurfaceContent(props: {
         />
       );
     case "thread":
-      return (
-        <ThreadPeekPane
-          key={surface.id}
-          hostRef={threadRef}
-          environmentId={surface.environmentId}
-          threadId={surface.threadId}
-          onClose={() => onCloseSurface(surface)}
-        />
-      );
+      return <ThreadPeekGrid hostRef={threadRef} onCloseSurface={onCloseSurface} />;
     case "device":
       return (
         <Suspense fallback={null}>
