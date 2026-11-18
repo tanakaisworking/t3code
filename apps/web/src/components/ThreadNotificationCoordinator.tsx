@@ -50,6 +50,25 @@ interface NotificationState extends ThreadNotificationObservation {
 
 type ToastId = ReturnType<typeof toastManager.add>;
 
+const NOTIFICATION_SNIPPET_LENGTH = 200;
+
+/** custom: plain text of the thread's latest message or error, short enough for a notification. */
+function notificationSnippet(raw: OrchestrationV2ThreadShell, status: SidebarThreadStatus): string {
+  const source =
+    status === "failed" || status === "limited"
+      ? (raw.lastError ?? raw.latestVisibleMessage?.text ?? "")
+      : (raw.latestVisibleMessage?.text ?? "");
+  const text = source
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[#*_`>|]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return text.length > NOTIFICATION_SNIPPET_LENGTH
+    ? `${text.slice(0, NOTIFICATION_SNIPPET_LENGTH - 1)}…`
+    : text;
+}
+
 interface WatchedEnvironment {
   unsubscribe: () => void;
   previous: Map<ThreadId, NotificationState>;
@@ -206,22 +225,19 @@ export function startThreadNotifications(
         },
       });
       openToasts.set(toastKey, [...(openToasts.get(toastKey) ?? []), toastId]);
-      return;
+      // custom: the desktop notification still follows, since other tools react to it.
     }
     if (
       !hasDesktopNotifications(mode) ||
-      // custom: notify while the app is focused too, except for the thread on screen.
-      (document.visibilityState === "visible" &&
-        document.hasFocus() &&
-        active.environmentId === environmentId &&
-        active.threadId === thread.id) ||
+      // custom: always notify, focused or not, so other tools can react to every notification.
       typeof Notification === "undefined" ||
       Notification.permission !== "granted"
     )
       return;
     try {
+      const snippet = notificationSnippet(state.raw, status);
       const notification = new Notification(title, {
-        body: thread.title,
+        body: snippet.length > 0 ? `${thread.title}\n${snippet}` : thread.title,
         tag: threadNotificationTag(environmentId, thread.id),
         silent: true,
         // Windows drops clicks after a toast moves into Notification Center.
