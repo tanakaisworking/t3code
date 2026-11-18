@@ -95,7 +95,6 @@ export function startThreadNotifications(
     threadId: ThreadId,
     notification: Notification,
   ) => {
-    pending.get(notification.tag)?.notification.close();
     pending.set(notification.tag, { environmentId, threadId, notification });
     setNotificationBadge(pending.size);
   };
@@ -123,11 +122,10 @@ export function startThreadNotifications(
     if (environmentId === undefined || threadId === undefined) return;
     const opened = threadKey({ environmentId, threadId });
     closeToasts((key) => key === opened);
-    // custom: opening a thread clears only its own desktop notification.
+    // custom: opening a thread clears its badge count; its desktop notifications stay until dismissed.
     const count = pending.size;
     for (const [tag, entry] of pending) {
       if (threadKey(entry) !== opened) continue;
-      entry.notification.close();
       pending.delete(tag);
     }
     if (count !== pending.size) setNotificationBadge(pending.size);
@@ -144,13 +142,11 @@ export function startThreadNotifications(
     const count = pending.size;
     for (const [tag, entry] of pending) {
       if (!shouldClose(threadKey(entry))) continue;
-      entry.notification.close();
       pending.delete(tag);
     }
     if (count !== pending.size) setNotificationBadge(pending.size);
   };
   const clearPending = () => {
-    for (const { notification } of pending.values()) notification.close();
     pending.clear();
     setNotificationBadge(0);
   };
@@ -238,7 +234,8 @@ export function startThreadNotifications(
       const snippet = notificationSnippet(state.raw, status);
       const notification = new Notification(title, {
         body: snippet.length > 0 ? `${thread.title}\n${snippet}` : thread.title,
-        tag: threadNotificationTag(environmentId, thread.id),
+        // custom: a fresh tag per notification, so a newer one never replaces an earlier one.
+        tag: `${threadNotificationTag(environmentId, thread.id)}-${Date.now().toString(36)}`,
         silent: true,
         // Windows drops clicks after a toast moves into Notification Center.
         requireInteraction: kind === "completion" && isWindowsPlatform(navigator.platform),
@@ -408,7 +405,6 @@ export function startThreadNotifications(
     const count = pending.size;
     for (const [tag, entry] of pending) {
       if (activeIds.has(entry.environmentId)) continue;
-      entry.notification.close();
       pending.delete(tag);
     }
     if (count !== pending.size) setNotificationBadge(pending.size);
