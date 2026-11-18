@@ -22,7 +22,7 @@ import { getClientSettings, subscribeClientSettings } from "../hooks/useSettings
 import { isWindowsPlatform } from "../lib/utils";
 import { environmentSummaries } from "../state/presentation";
 import { environmentShell } from "../state/shell";
-import { environmentThreadShells } from "../state/threads";
+import { environmentThreadDetails, environmentThreadShells } from "../state/threads";
 import {
   hasDesktopNotifications,
   hasNotificationSound,
@@ -51,13 +51,11 @@ interface NotificationState extends ThreadNotificationObservation {
 type ToastId = ReturnType<typeof toastManager.add>;
 
 const NOTIFICATION_SNIPPET_LENGTH = 200;
+/** custom: how long a notification waits for the thread's reply to load before it shows anyway. */
+const NOTIFICATION_REPLY_WAIT_MS = 4000;
 
-/** custom: plain text of the thread's latest message or error, short enough for a notification. */
-function notificationSnippet(raw: OrchestrationV2ThreadShell, status: SidebarThreadStatus): string {
-  const source =
-    status === "failed" || status === "limited"
-      ? (raw.lastError ?? raw.latestVisibleMessage?.text ?? "")
-      : (raw.latestVisibleMessage?.text ?? "");
+/** custom: plain text short enough for a notification body. */
+function notificationSnippet(source: string): string {
   const text = source
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
@@ -67,6 +65,49 @@ function notificationSnippet(raw: OrchestrationV2ThreadShell, status: SidebarThr
   return text.length > NOTIFICATION_SNIPPET_LENGTH
     ? `${text.slice(0, NOTIFICATION_SNIPPET_LENGTH - 1)}…`
     : text;
+}
+
+/**
+ * custom: the thread's newest agent reply. Shell rows carry no message bodies, so this loads the
+ * thread's detail for a moment and gives up after a short wait.
+ */
+function readLatestReply(
+  registry: AtomRegistry.AtomRegistry,
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+): Promise<string | null> {
+  const atom = environmentThreadDetails.visibleTurnItemsAtom({ environmentId, threadId });
+  const pick = (rows: ReadonlyArray<{ readonly item: { readonly type: string } }>) => {
+    for (let index = rows.length - 1; index >= 0; index -= 1) {
+      const item = rows[index]!.item as { readonly type: string; readonly text?: string };
+      if (item.type === "assistant_message" && item.text && item.text.trim().length > 0) {
+        return item.text;
+      }
+    }
+    return null;
+  };
+  return new Promise((resolve) => {
+    let settled = false;
+    let unsubscribe: (() => void) | undefined;
+    const finish = (value: string | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      // Unsubscribing inside the listener that delivered the value is not safe.
+      queueMicrotask(() => unsubscribe?.());
+      resolve(value);
+    };
+    const timer = setTimeout(() => finish(pick(registry.get(atom))), NOTIFICATION_REPLY_WAIT_MS);
+    unsubscribe = registry.subscribe(
+      atom,
+      (rows) => {
+        const reply = pick(rows);
+        if (reply !== null) finish(reply);
+      },
+      { immediate: true },
+    );
+    if (settled) unsubscribe();
+  });
 }
 
 interface WatchedEnvironment {
@@ -230,24 +271,48 @@ export function startThreadNotifications(
       Notification.permission !== "granted"
     )
       return;
+    void (async () => {
+      // custom: the body is the agent's reply (or the error), the title names the thread.
+      const source =
+        status === "failed" || status === "limited"
+          ? (state.raw.lastError ?? (await readLatestReply(registry, environmentId, thread.id)))
+          : await readLatestReply(registry, environmentId, thread.id);
+      const snippet = notificationSnippet(source ?? "");
+      showDesktopNotification({
+        environmentId,
+        threadId: thread.id,
+        kind,
+        title: kind === "completion" ? thread.title : `${title}: ${thread.title}`,
+        body: snippet.length > 0 ? snippet : title,
+      });
+    })();
+  };
+
+  const showDesktopNotification = (input: {
+    readonly environmentId: EnvironmentId;
+    readonly threadId: ThreadId;
+    readonly kind: ThreadNotificationKind;
+    readonly title: string;
+    readonly body: string;
+  }) => {
+    const { environmentId, threadId, kind, body } = input;
     try {
-      const snippet = notificationSnippet(state.raw, status);
-      const notification = new Notification(title, {
-        body: snippet.length > 0 ? `${thread.title}\n${snippet}` : thread.title,
+      const notification = new Notification(input.title, {
+        body,
         // custom: a fresh tag per notification, so a newer one never replaces an earlier one.
-        tag: `${threadNotificationTag(environmentId, thread.id)}-${Date.now().toString(36)}`,
+        tag: `${threadNotificationTag(environmentId, threadId)}-${Date.now().toString(36)}`,
         silent: true,
         // Windows drops clicks after a toast moves into Notification Center.
         requireInteraction: kind === "completion" && isWindowsPlatform(navigator.platform),
       });
-      trackNotification(environmentId, thread.id, notification);
+      trackNotification(environmentId, threadId, notification);
       notification.addEventListener("click", () => {
         notification.close();
         window.focus();
         void window.desktopBridge?.revealWindow().catch(() => undefined);
         void router.navigate({
           to: "/$environmentId/$threadId",
-          params: { environmentId, threadId: thread.id },
+          params: { environmentId, threadId },
         });
       });
     } catch {

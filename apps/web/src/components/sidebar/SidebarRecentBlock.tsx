@@ -7,15 +7,16 @@ import { memo, useState } from "react";
 import { cn } from "~/lib/utils";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { useUiStateStore } from "../../uiStateStore";
-import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
+import { hasUnseenCompletion, resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
 
 const COLLAPSED_ROW_COUNT = 10;
 
 /**
- * custom: Codex-style recent items. Unsettled threads ordered by their latest message, so status
- * changes such as renames or pins do not reorder them; a dot marks an agent reply not yet seen.
+ * custom: Codex-style recent items. Unsettled threads ordered by their latest conversation (a sent
+ * message or a run starting or finishing), so renames or pins do not reorder them; a dot marks a
+ * finished reply not yet seen. Shell rows carry no message bodies, so times come from run summaries.
  */
 export const SidebarRecentBlock = memo(function SidebarRecentBlock(props: {
   threads: ReadonlyArray<EnvironmentThreadShell>;
@@ -29,22 +30,22 @@ export const SidebarRecentBlock = memo(function SidebarRecentBlock(props: {
   const [showAll, setShowAll] = useState(false);
   const rows = props.threads
     .flatMap((thread) => {
-      const message = thread.source.latestVisibleMessage;
-      if (message === null) return [];
-      const at = String(message.updatedAt);
+      const at = [
+        thread.latestUserMessageAt,
+        thread.latestRun?.startedAt ?? null,
+        thread.latestRun?.completedAt ?? null,
+      ]
+        .filter((value): value is string => value !== null && !Number.isNaN(Date.parse(value)))
+        .sort((left, right) => Date.parse(right) - Date.parse(left))[0];
+      if (at === undefined) return [];
       const atMs = Date.parse(at);
-      if (Number.isNaN(atMs)) return [];
       const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
       const lastVisitedAt = resolveThreadLastVisitedAt(
         thread.lastVisitedAt,
         localLastVisitedAtById[key],
       );
-      const seenMs = lastVisitedAt ? Date.parse(lastVisitedAt) : Number.NaN;
       const unread =
-        message.role !== "user" &&
-        key !== props.routeThreadKey &&
-        lastVisitedAt !== undefined &&
-        (Number.isNaN(seenMs) || atMs > seenMs);
+        key !== props.routeThreadKey && hasUnseenCompletion({ ...thread, lastVisitedAt });
       return [{ key, thread, at, atMs, unread }];
     })
     .sort((left, right) => right.atMs - left.atMs);
