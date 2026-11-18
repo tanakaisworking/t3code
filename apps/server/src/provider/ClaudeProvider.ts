@@ -65,6 +65,27 @@ import {
   claudeUsageResponseToLimits,
   recordClaudeUsageResponse,
 } from "./claudeUsageLimits.ts";
+import { claudeAccountConfigPath } from "./claudeResetCredits.ts";
+
+/** custom: user-scope MCP servers from `.claude.json`, offered in the composer's @ menu. */
+const readClaudeUserMcpServers = Effect.fn("readClaudeUserMcpServers")(function* (
+  configDir: string | undefined,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const configPath = yield* claudeAccountConfigPath(configDir);
+  const text = yield* fileSystem.readFileString(configPath).pipe(Effect.orElseSucceed(() => ""));
+  let servers: unknown;
+  try {
+    servers = (JSON.parse(text) as { readonly mcpServers?: unknown }).mcpServers;
+  } catch {
+    return [];
+  }
+  if (typeof servers !== "object" || servers === null) return [];
+  return Object.keys(servers)
+    .filter((name) => name.trim() !== "")
+    .toSorted((left, right) => left.localeCompare(right))
+    .map((name) => ({ name }));
+});
 import {
   BUNDLED_CLAUDE_MODEL_CATALOG,
   CLAUDE_EFFORT_LEVELS,
@@ -886,6 +907,9 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
     parsedVersion
       ? yield* resolveResetCredits(parsedVersion)
       : undefined;
+  const mcpServers = yield* readClaudeUserMcpServers(
+    (yield* makeClaudeEnvironment(claudeSettings, resolvedEnvironment)).CLAUDE_CONFIG_DIR,
+  );
   return buildServerProvider({
     presentation: CLAUDE_PRESENTATION,
     enabled: claudeSettings.enabled,
@@ -894,6 +918,7 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
     updateRequiredModels,
     slashCommands: dedupedSlashCommands,
     skills,
+    mcpServers,
     probe: {
       installed: true,
       version: parsedVersion,
