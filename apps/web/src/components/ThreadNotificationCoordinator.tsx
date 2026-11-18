@@ -4,6 +4,7 @@ import {
   presentThreadShell,
 } from "@t3tools/client-runtime/state/models";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
+import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { AnyRouter } from "@tanstack/react-router";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
 import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@t3tools/contracts";
@@ -306,8 +307,13 @@ export function startThreadNotifications(
         requireInteraction: kind === "completion" && isWindowsPlatform(navigator.platform),
       });
       trackNotification(environmentId, threadId, notification);
-      notification.addEventListener("click", () => {
+      notification.addEventListener("click", async () => {
         notification.close();
+        // custom: if the thread is already open in its own window, bring that window forward.
+        const focused = await window.desktopBridge
+          ?.focusThreadWindow(scopedThreadKey(scopeThreadRef(environmentId, threadId)))
+          .catch(() => false);
+        if (focused) return;
         window.focus();
         void window.desktopBridge?.revealWindow().catch(() => undefined);
         void router.navigate({
