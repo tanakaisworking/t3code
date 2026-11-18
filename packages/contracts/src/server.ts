@@ -127,6 +127,12 @@ export const ServerProviderSkill = Schema.Struct({
 });
 export type ServerProviderSkill = typeof ServerProviderSkill.Type;
 
+/** custom: an MCP server the provider is configured to use, offered in the composer's @ menu. */
+export const ServerProviderMcpServer = Schema.Struct({
+  name: TrimmedNonEmptyString,
+});
+export type ServerProviderMcpServer = typeof ServerProviderMcpServer.Type;
+
 export const ServerProviderWorkspaceSnapshot = Schema.Struct({
   cwd: TrimmedNonEmptyString,
   checkedAt: IsoDateTime,
@@ -275,6 +281,7 @@ export const ServerProvider = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
   skills: Schema.Array(ServerProviderSkill).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  mcpServers: Schema.optionalKey(Schema.Array(ServerProviderMcpServer)),
   workspaceSnapshots: Schema.optionalKey(Schema.Array(ServerProviderWorkspaceSnapshot)),
   /**
    * Set when the server rescanned a workspace after a session start and its skills or commands

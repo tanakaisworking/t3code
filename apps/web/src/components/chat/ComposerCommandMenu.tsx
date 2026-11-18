@@ -19,6 +19,7 @@ import {
   BlocksIcon,
   FolderIcon,
   MessagesSquareIcon,
+  PlugIcon,
   PackageIcon,
   SettingsIcon,
   UserRoundIcon,
@@ -81,6 +82,13 @@ export type ComposerCommandItem =
       id: string;
       type: "thread";
       thread: ScopedThreadRef;
+      label: string;
+      description: string;
+    }
+  | {
+      id: string;
+      type: "mcp";
+      name: string;
       label: string;
       description: string;
     }
@@ -237,6 +245,9 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
       ) : null}
       {props.item.type === "thread" ? (
         <MessagesSquareIcon aria-hidden="true" className="size-4 shrink-0 text-secondary-label" />
+      ) : null}
+      {props.item.type === "mcp" ? (
+        <PlugIcon aria-hidden="true" className="size-4 shrink-0 text-secondary-label" />
       ) : null}
       {props.item.type === "environment" ? (
         <EnvironmentMachineIcon

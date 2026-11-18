@@ -78,6 +78,7 @@ export function useComposerMenuItems({
   selectedProvider,
   selectedProviderSkills,
   selectedProviderSlashCommands,
+  selectedProviderMcpServers,
   showSkillsInSlashMenu,
   workspaceSkillsScanning,
   questionAttachmentTarget,
@@ -98,6 +99,7 @@ export function useComposerMenuItems({
   readonly selectedProvider: ProviderDriverKind;
   readonly selectedProviderSkills: ServerProvider["skills"];
   readonly selectedProviderSlashCommands: ServerProvider["slashCommands"];
+  readonly selectedProviderMcpServers: NonNullable<ServerProvider["mcpServers"]>;
   readonly showSkillsInSlashMenu: boolean;
   readonly workspaceSkillsScanning: boolean;
   readonly questionAttachmentTarget: DraftId | null;
@@ -205,7 +207,19 @@ export function useComposerMenuItems({
   const items = ((): ComposerCommandItem[] => {
     if (!composerTrigger) return [];
     if (composerTrigger.kind === "path") {
+      // custom: the harness's MCP servers come first so "@" works as an MCP picker.
+      const mcpQuery = composerTrigger.query.trim().toLowerCase();
+      const mcpItems = selectedProviderMcpServers
+        .filter((server) => server.name.toLowerCase().includes(mcpQuery))
+        .map((server) => ({
+          id: `mcp:${server.name}`,
+          type: "mcp" as const,
+          name: server.name,
+          label: server.name,
+          description: "MCP server",
+        }));
       return [
+        ...mcpItems,
         ...matchComposerThreadItems({
           shells: environmentThreadShells,
           environmentId,

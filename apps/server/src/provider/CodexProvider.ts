@@ -166,6 +166,28 @@ export interface CodexAppServerProviderSnapshot {
   readonly daybreakEnabled?: boolean | undefined;
   readonly cyberAccessProgramsUnavailable?: boolean | undefined;
   readonly skills: ReadonlyArray<ServerProviderSkill>;
+  /** custom: names of the enabled MCP servers in Codex's config. */
+  readonly mcpServers?: ReadonlyArray<{ readonly name: string }>;
+}
+
+// custom: `mcp_servers` is not in the generated config schema; read it from the open rest.
+function codexMcpServers(config: unknown): ReadonlyArray<{ readonly name: string }> {
+  if (typeof config !== "object" || config === null) return [];
+  const servers = (config as { readonly mcp_servers?: unknown }).mcp_servers;
+  if (typeof servers !== "object" || servers === null) return [];
+  return Object.entries(servers as Record<string, unknown>)
+    .filter(
+      ([name, server]) =>
+        name.trim() !== "" &&
+        !(
+          typeof server === "object" &&
+          server !== null &&
+          "enabled" in server &&
+          server.enabled === false
+        ),
+    )
+    .map(([name]) => ({ name }))
+    .toSorted((left, right) => left.name.localeCompare(right.name));
 }
 
 const REASONING_EFFORT_LABELS: Readonly<Record<string, string>> = {
@@ -823,6 +845,7 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
       accountResponse.account?.type === "apiKey" &&
       (config === undefined || cyberAccess?.features?.api_key_cyber_access_programs === false),
     skills: skillsResponse ? parseCodexSkillsListResponse(skillsResponse, input.cwd) : [],
+    mcpServers: codexMcpServers(config),
   } satisfies CodexAppServerProviderSnapshot;
 });
 
@@ -1159,6 +1182,7 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
       (models) => applyConfiguredCodexCyberAccess(models, snapshot),
     ),
     skills: snapshot.skills,
+    ...(snapshot.mcpServers ? { mcpServers: snapshot.mcpServers } : {}),
     slashCommands: [
       COMPACT_SLASH_COMMAND,
       {
