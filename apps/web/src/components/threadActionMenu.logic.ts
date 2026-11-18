@@ -4,6 +4,8 @@ import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled"
 export type ThreadActionMenuId =
   | "find"
   | "open-window"
+  | "pin-orchestrator"
+  | "unpin-orchestrator"
   | "new-thread-on-branch"
   | "filter-by-project"
   | "turn-into-project"
@@ -98,6 +100,8 @@ export interface ThreadActionMenuState {
   readonly canTurnIntoProject?: boolean;
   /** custom: the desktop app can open this thread in its own window. */
   readonly canOpenWindow?: boolean;
+  /** custom: whether this thread is this device's orchestrator; undefined hides the item. */
+  readonly isOrchestrator?: boolean;
 }
 
 /** Local navigation, read markers, and copying remain available to read-only clients. */
@@ -105,6 +109,8 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
   return ![
     "find",
     "open-window",
+    "pin-orchestrator",
+    "unpin-orchestrator",
     "new-thread-on-branch",
     "project-settings",
     "mark-unread",
@@ -127,6 +133,13 @@ export function buildThreadActionMenuItems(
     ...(state.canOpenWindow
       ? [{ id: "open-window" as const, label: "Open in new window", icon: "message-square" }]
       : []),
+    ...(state.isOrchestrator === undefined
+      ? []
+      : [
+          state.isOrchestrator
+            ? { id: "unpin-orchestrator" as const, label: "Unpin Orchestrator", icon: "pin-off" }
+            : { id: "pin-orchestrator" as const, label: "Pin as Orchestrator", icon: "pin" },
+        ]),
     ...(state.branch
       ? [
           {

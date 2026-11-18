@@ -101,7 +101,7 @@ import {
   threadTraversalDirectionFromCommand,
 } from "../keybindings";
 import { isModelPickerOpen } from "../modelPickerVisibility";
-import { isMacPlatform } from "~/lib/utils";
+import { isMacPlatform, newMessageId } from "~/lib/utils";
 import { readLocalApi } from "../localApi";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
@@ -271,6 +271,12 @@ import {
 } from "./sidebar/SidebarThreadRow";
 import { SidebarDraftBlock } from "./sidebar/SidebarDraftBlock";
 import { SidebarRecentBlock } from "./sidebar/SidebarRecentBlock";
+import {
+  ORGANIZE_SESSIONS_PROMPT,
+  SidebarOrchestratorBlock,
+  setOrchestratorThreadKey,
+  useOrchestratorThreadKey,
+} from "./sidebar/SidebarOrchestratorBlock";
 import {
   SidebarProjectFolderHeader,
   sidebarFolderRowId,
@@ -1463,6 +1469,29 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       params: buildThreadRouteParams(threadRef),
     });
   };
+
+  // custom: this device's orchestrator thread and its "organize sessions" request.
+  const orchestratorThreadKey = useOrchestratorThreadKey();
+  const startOrchestratorTurn = useOrchestrationCommand(threadEnvironment.startTurn);
+  const organizeSessions = useStableCallback(async (thread: EnvironmentThreadShell) => {
+    const threadRef = scopeThreadRef(thread.environmentId, thread.id);
+    await startOrchestratorTurn({
+      environmentId: thread.environmentId,
+      input: {
+        threadId: thread.id,
+        message: {
+          messageId: newMessageId(),
+          role: "user",
+          text: ORGANIZE_SESSIONS_PROMPT,
+          attachments: [],
+        },
+        runtimeMode: thread.runtimeMode,
+        interactionMode: thread.interactionMode,
+        createdAt: new Date().toISOString(),
+      },
+    });
+    await navigateToThread(threadRef);
+  });
 
   const handleThreadFileDrop = async (threadRef: ScopedThreadRef, files: File[]) => {
     const dropId = queuePendingFileDrop({ threadRef, files });
@@ -2666,6 +2695,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               ),
               canTurnIntoProject: canTurnThreadIntoProject(threadRef),
               canOpenWindow: window.desktopBridge?.openThreadWindow !== undefined,
+              isOrchestrator: orchestratorThreadKey === threadKey,
               supports: {
                 settlement: configLoaded,
                 autoSettleOptOut: supportsAutoSettleOptOut,
@@ -2734,6 +2764,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           }
           case "settle":
             attemptSettle(threadRef);
+            return;
+          case "pin-orchestrator":
+            setOrchestratorThreadKey(threadKey);
+            return;
+          case "unpin-orchestrator":
+            setOrchestratorThreadKey(null);
             return;
           case "open-window":
             void window.desktopBridge
@@ -3506,7 +3542,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       };
                       const from = isContextDrag ? null : (dragState?.activeSection ?? null);
                       // custom: Recent sits just above Settled and takes over its push to the bottom.
-                      const recentThreads = [...pinnedThreads, ...activeThreads, ...workingThreads];
+                      const recentThreads = [
+                        ...pinnedThreads,
+                        ...activeThreads,
+                        ...workingThreads,
+                      ].filter(
+                        (thread) =>
+                          scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)) !==
+                          orchestratorThreadKey,
+                      );
                       const recentPushesDown =
                         recentThreads.length > 0 &&
                         workingThreads.length + snoozedThreads.length === 0;
@@ -3520,7 +3564,23 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         />
                       );
                       let recentPlaced = false;
+                      const orchestratorThread =
+                        orchestratorThreadKey === null
+                          ? undefined
+                          : threadByKey.get(orchestratorThreadKey);
                       const items: ReactNode[] = [
+                        ...(orchestratorThread
+                          ? [
+                              <SidebarOrchestratorBlock
+                                key="orchestrator"
+                                thread={orchestratorThread}
+                                renderRow={(thread) =>
+                                  renderThreadRow(thread, "active", undefined, true)
+                                }
+                                onOrganize={() => organizeSessions(orchestratorThread)}
+                              />,
+                            ]
+                          : []),
                         <SidebarDraftBlock
                           key="draft-sessions"
                           projectByKey={projectByKey}
@@ -3533,6 +3593,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       ];
                       for (const item of sidebarListItems) {
                         if (item.kind === "thread") {
+                          // custom: the orchestrator shows only at the top.
+                          if (item.key === orchestratorThreadKey) continue;
                           // Folders draw active rows in their own place below.
                           if (projectFolders !== null && item.section === "active") continue;
                           items.push(renderThreadRow(threadByKey.get(item.key)!, item.section));
@@ -3552,6 +3614,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               />,
                             );
                             for (const thread of folder.threads) {
+                              if (
+                                scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)) ===
+                                orchestratorThreadKey
+                              )
+                                continue;
                               items.push(
                                 renderThreadRow(
                                   thread,

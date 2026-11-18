@@ -189,6 +189,8 @@ export function useThreadActionMenu(input: {
           onFind?.(threadRef);
           return;
         case "open-window":
+        case "pin-orchestrator":
+        case "unpin-orchestrator":
           return;
         case "project-settings": {
           const project = projects.find(
