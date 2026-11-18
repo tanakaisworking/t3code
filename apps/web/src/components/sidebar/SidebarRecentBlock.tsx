@@ -8,7 +8,11 @@ import { cn } from "~/lib/utils";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { useUiStateStore } from "../../uiStateStore";
-import { hasUnseenCompletion, resolveThreadLastVisitedAt } from "../Sidebar.logic";
+import {
+  hasUnseenCompletion,
+  resolveThreadLastVisitedAt,
+  resolveThreadStatusPill,
+} from "../Sidebar.logic";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
 
@@ -78,6 +82,8 @@ export const SidebarRecentBlock = memo(function SidebarRecentBlock(props: {
             const projectKey = `${thread.environmentId}:${thread.projectId}`;
             const project = props.projectByKey.get(projectKey) ?? null;
             const active = key === props.routeThreadKey;
+            // A live status (working, approval, input…) matters more than when it last changed.
+            const status = resolveThreadStatusPill({ thread });
             return (
               <li key={key} className="list-none py-0.5">
                 <button
@@ -87,6 +93,7 @@ export const SidebarRecentBlock = memo(function SidebarRecentBlock(props: {
                   aria-label={[
                     thread.title,
                     props.projectDisplayNameByKey.get(projectKey),
+                    status?.label,
                     unread ? "new reply" : null,
                   ]
                     .filter(Boolean)
@@ -111,9 +118,28 @@ export const SidebarRecentBlock = memo(function SidebarRecentBlock(props: {
                   <span className={cn("min-w-0 flex-1 truncate", unread && "font-medium")}>
                     {thread.title}
                   </span>
-                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                    {formatRelativeTimeLabel(at)}
-                  </span>
+                  {status ? (
+                    <span
+                      className={cn(
+                        "inline-flex shrink-0 items-center gap-1 text-xs",
+                        status.colorClass,
+                      )}
+                    >
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "size-1.5 rounded-full",
+                          status.dotClass,
+                          status.pulse && "animate-pulse",
+                        )}
+                      />
+                      {status.label}
+                    </span>
+                  ) : (
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                      {formatRelativeTimeLabel(at)}
+                    </span>
+                  )}
                   <span
                     aria-hidden
                     className={cn(
