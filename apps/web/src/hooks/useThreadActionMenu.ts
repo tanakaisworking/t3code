@@ -188,7 +188,7 @@ export function useThreadActionMenu(input: {
         case "find":
           onFind?.(threadRef);
           return;
-        case "open-beside":
+        case "open-window":
           return;
         case "project-settings": {
           const project = projects.find(

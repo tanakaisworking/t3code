@@ -121,7 +121,6 @@ import {
   getThreadKeysToDeselectAfterDelete,
   useThreadSelectionStore,
 } from "../threadSelectionStore";
-import { useRightPanelStore } from "../rightPanelStore";
 import {
   canTurnThreadIntoProject,
   useAcknowledgeThreadWoke,
@@ -1444,7 +1443,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     return mapping;
   })();
 
-  const navigateToThread = (threadRef: ScopedThreadRef) => {
+  const navigateToThread = async (threadRef: ScopedThreadRef) => {
+    // custom: a thread already open in another window comes to the front instead.
+    const focusThreadWindow = window.desktopBridge?.focusThreadWindow;
+    if (focusThreadWindow) {
+      const focused = await focusThreadWindow(scopedThreadKey(threadRef)).catch(() => false);
+      if (focused) return;
+    }
     if (useThreadSelectionStore.getState().selectedThreadKeys.size > 0) {
       clearSelection();
     }
@@ -2659,8 +2664,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 canShareWithGuestAtom(threadRef.environmentId),
               ),
               canTurnIntoProject: canTurnThreadIntoProject(threadRef),
-              canOpenBeside:
-                routeThreadRef !== null && scopedThreadKey(routeThreadRef) !== threadKey,
+              canOpenWindow: window.desktopBridge?.openThreadWindow !== undefined,
               supports: {
                 settlement: configLoaded,
                 autoSettleOptOut: supportsAutoSettleOptOut,
@@ -2730,10 +2734,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           case "settle":
             attemptSettle(threadRef);
             return;
-          case "open-beside":
-            if (routeThreadRef !== null) {
-              useRightPanelStore.getState().openThread(routeThreadRef, threadRef);
-            }
+          case "open-window":
+            void window.desktopBridge
+              ?.openThreadWindow({
+                routePath: router.buildLocation({
+                  to: "/$environmentId/$threadId",
+                  params: buildThreadRouteParams(threadRef),
+                }).pathname,
+                threadKey,
+              })
+              .catch(() => undefined);
             return;
           case "unsettle":
             attemptUnsettle(threadRef);

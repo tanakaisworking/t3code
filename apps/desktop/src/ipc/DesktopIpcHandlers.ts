@@ -58,6 +58,7 @@ import {
   syncHtmlFullscreen,
   showContextMenu,
 } from "./methods/window.ts";
+import { focusThreadWindow, openThreadWindow, reportShownThread } from "./methods/threadWindows.ts";
 import {
   acknowledgeSnapShot,
   checkSnapShotShortcut,
@@ -161,6 +162,9 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(checkSystemPermission);
   yield* ipc.handle(pasteAsText);
   yield* ipc.handle(revealWindow);
+  yield* ipc.handle(openThreadWindow);
+  yield* ipc.handle(focusThreadWindow);
+  yield* ipc.handle(reportShownThread);
   yield* ipc.handle(syncHtmlFullscreen);
   yield* ipc.handle(probeRemoteEditors);
   yield* ipc.handle(getUpdateState);

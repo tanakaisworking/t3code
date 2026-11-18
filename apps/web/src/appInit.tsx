@@ -135,6 +135,27 @@ function readOpenThreadRef(router: AppRouter): ScopedThreadRef | null {
   return resolveActiveThreadRouteRef(target, draft);
 }
 
+/** custom: a window the desktop opened for one thread, beside the main window. */
+const isThreadWindow =
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).get("window") === "thread";
+
+/** custom: tells the desktop which thread this window shows, so clicking it elsewhere raises it. */
+function startShownThreadReports(router: AppRouter): void {
+  const bridge = window.desktopBridge;
+  if (!bridge?.reportShownThread) return;
+  let last: string | null | undefined;
+  const report = () => {
+    const ref = readOpenThreadRef(router);
+    const key = ref === null ? null : scopedThreadKey(ref);
+    if (key === last) return;
+    last = key;
+    void bridge.reportShownThread(key).catch(() => undefined);
+  };
+  router.subscribe("onResolved", report);
+  report();
+}
+
 /**
  * Names the open thread and its project in the window title, or the app when none is open.
  * Screen readers read it on Alt+Tab, so it can lead with the thread and what it's doing.
@@ -301,8 +322,12 @@ export function startAppServices(): AppRouter {
   startHostFreezeToasts();
   startLegacyThreadMigrationToast();
   startPermissionUpdateNotices(router);
-  startThreadNotifications(appAtomRegistry, router);
-  startGuideRunNotifications(appAtomRegistry, router);
+  // custom: only the main window notifies, so a thread window does not repeat each alert.
+  if (!isThreadWindow) {
+    startThreadNotifications(appAtomRegistry, router);
+    startGuideRunNotifications(appAtomRegistry, router);
+  }
+  startShownThreadReports(router);
   if (isElectron) startDesktopUpdateLaunchNotice();
 
   return router;

@@ -1071,6 +1071,12 @@ export interface DesktopBridge {
    * only the main process can spend a notification click's activation token.
    */
   revealWindow: () => Promise<void>;
+  /** custom: opens a thread in its own window, or raises the window that already shows it. */
+  openThreadWindow: (input: { routePath: string; threadKey: string }) => Promise<void>;
+  /** custom: raises another window that shows the thread; false when none does. */
+  focusThreadWindow: (threadKey: string) => Promise<boolean>;
+  /** custom: tells the desktop which thread this window shows. */
+  reportShownThread: (threadKey: string | null) => Promise<void>;
   /**
    * The OS locale as a BCP-47 tag, which the renderer cannot read for itself:
    * the packaged app ships only the `en-US` Chromium locale pak, so
