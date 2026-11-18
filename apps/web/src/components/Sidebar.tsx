@@ -270,6 +270,7 @@ import {
   type SidebarSweepAction,
 } from "./sidebar/SidebarThreadRow";
 import { SidebarDraftBlock } from "./sidebar/SidebarDraftBlock";
+import { SidebarNewActivityBlock } from "./sidebar/SidebarNewActivityBlock";
 import {
   SidebarProjectFolderHeader,
   sidebarFolderRowId,
@@ -3485,6 +3486,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       };
                       const from = isContextDrag ? null : (dragState?.activeSection ?? null);
                       const items: ReactNode[] = [
+                        <SidebarNewActivityBlock
+                          key="new-activity"
+                          threads={[...pinnedThreads, ...activeThreads, ...workingThreads]}
+                          routeThreadKey={routeRowThreadKey}
+                          projectByKey={projectByKey}
+                          projectDisplayNameByKey={projectDisplayNameByKey}
+                          onNavigate={navigateToThread}
+                        />,
                         <SidebarDraftBlock
                           key="draft-sessions"
                           projectByKey={projectByKey}
