@@ -1,10 +1,11 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ContextMenuSource, ScopedThreadRef } from "@t3tools/contracts";
 import { memo, useState } from "react";
 
 import { cn } from "~/lib/utils";
+import { contextMenuSourceOf } from "../../contextMenuSource";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { useUiStateStore } from "../../uiStateStore";
 import { hasUnseenCompletion, resolveThreadLastVisitedAt } from "../Sidebar.logic";
@@ -24,6 +25,12 @@ export const SidebarRecentBlock = memo(function SidebarRecentBlock(props: {
   projectByKey: ReadonlyMap<string, EnvironmentProject>;
   projectDisplayNameByKey: ReadonlyMap<string, string>;
   onNavigate: (threadRef: ScopedThreadRef) => void;
+  onContextMenu: (
+    threadRef: ScopedThreadRef,
+    position: { x: number; y: number },
+    source: ContextMenuSource,
+  ) => void;
+  className?: string | undefined;
 }) {
   const localLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
   const [expanded, setExpanded] = useState(true);
@@ -53,7 +60,7 @@ export const SidebarRecentBlock = memo(function SidebarRecentBlock(props: {
   const shown = showAll ? rows : rows.slice(0, COLLAPSED_ROW_COUNT);
   return (
     <>
-      <li className="mx-0.5 list-none" data-testid="sidebar-recent-header">
+      <li className={cn("mx-0.5 list-none", props.className)} data-testid="sidebar-recent-header">
         <CollapsibleSectionHeader
           expanded={expanded}
           onClick={() => setExpanded((value) => !value)}
@@ -89,6 +96,14 @@ export const SidebarRecentBlock = memo(function SidebarRecentBlock(props: {
                     active && "bg-sidebar-row-active",
                   )}
                   onClick={() => props.onNavigate(scopeThreadRef(thread.environmentId, thread.id))}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    props.onContextMenu(
+                      scopeThreadRef(thread.environmentId, thread.id),
+                      { x: event.clientX, y: event.clientY },
+                      contextMenuSourceOf(event),
+                    );
+                  }}
                 >
                   {project ? (
                     <ProjectFavicon project={project} className="size-4 shrink-0" />

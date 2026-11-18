@@ -3495,15 +3495,25 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         );
                       };
                       const from = isContextDrag ? null : (dragState?.activeSection ?? null);
-                      const items: ReactNode[] = [
+                      // custom: Recent sits just above Settled and takes over its push to the bottom.
+                      const recentThreads = [...pinnedThreads, ...activeThreads, ...workingThreads];
+                      const recentPushesDown =
+                        recentThreads.length > 0 &&
+                        workingThreads.length + snoozedThreads.length === 0;
+                      const recentBlock = (
                         <SidebarRecentBlock
                           key="recent"
-                          threads={[...pinnedThreads, ...activeThreads, ...workingThreads]}
+                          threads={recentThreads}
                           routeThreadKey={routeRowThreadKey}
                           projectByKey={projectByKey}
                           projectDisplayNameByKey={projectDisplayNameByKey}
                           onNavigate={navigateToThread}
-                        />,
+                          onContextMenu={handleThreadContextMenu}
+                          className={recentPushesDown ? "mt-auto" : undefined}
+                        />
+                      );
+                      let recentPlaced = false;
+                      const items: ReactNode[] = [
                         <SidebarDraftBlock
                           key="draft-sessions"
                           projectByKey={projectByKey}
@@ -3618,12 +3628,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             );
                             break;
                           case "settled-header":
+                            items.push(recentBlock);
+                            recentPlaced = true;
                             items.push(
                               <SidebarSectionHeader
                                 key="settled-shelf-header"
                                 marker="settled-header"
                                 className={cn(
-                                  workingThreads.length + snoozedThreads.length === 0 && "mt-auto",
+                                  workingThreads.length + snoozedThreads.length === 0 &&
+                                    !recentPushesDown &&
+                                    "mt-auto",
                                 )}
                                 label="Settled"
                                 count={settledCount}
@@ -3656,6 +3670,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             break;
                         }
                       }
+                      if (!recentPlaced) items.push(recentBlock);
                       return items;
                     })()}
                     {settledShelfExpanded && hiddenSettledCount > 0 ? (
