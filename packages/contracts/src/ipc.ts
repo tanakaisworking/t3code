@@ -1077,6 +1077,10 @@ export interface DesktopBridge {
   focusThreadWindow: (threadKey: string) => Promise<boolean>;
   /** custom: tells the desktop which thread this window shows. */
   reportShownThread: (threadKey: string | null) => Promise<void>;
+  /** custom: names of the OS alert sounds; empty where unsupported. */
+  listSystemSounds: () => Promise<readonly string[]>;
+  /** custom: plays an OS alert sound; volume 1 is normal, up to 4. */
+  playSystemSound: (input: { name: string; volume: number }) => Promise<void>;
   /**
    * The OS locale as a BCP-47 tag, which the renderer cannot read for itself:
    * the packaged app ships only the `en-US` Chromium locale pak, so

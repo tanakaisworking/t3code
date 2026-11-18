@@ -1,8 +1,26 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import type { ClientSettings } from "@t3tools/contracts/settings";
+import * as Schema from "effect/Schema";
 
 import completionUrl from "./assets/notification-completion.mp3";
 import inputUrl from "./assets/notification-input.mp3";
+import { getLocalStorageItem } from "./hooks/useLocalStorage";
+
+// custom: per-device sound choice ("" = T3 Code's own sounds, otherwise an OS sound name) and volume.
+export const NOTIFICATION_SOUND_KEY = "t3code:notification-sound";
+export const NOTIFICATION_VOLUME_KEY = "t3code:notification-volume";
+export const NOTIFICATION_SOUND_SCHEMA = Schema.String;
+export const NOTIFICATION_VOLUME_SCHEMA = Schema.Number;
+export const DEFAULT_NOTIFICATION_VOLUME = 1;
+
+function readSoundPreference() {
+  return {
+    sound: getLocalStorageItem(NOTIFICATION_SOUND_KEY, NOTIFICATION_SOUND_SCHEMA) ?? "",
+    volume:
+      getLocalStorageItem(NOTIFICATION_VOLUME_KEY, NOTIFICATION_VOLUME_SCHEMA) ??
+      DEFAULT_NOTIFICATION_VOLUME,
+  };
+}
 
 type NotificationMode = ClientSettings["notificationMode"];
 export const NOTIFICATION_MODE_LABELS = {
@@ -116,6 +134,12 @@ export async function playNotificationSound(
   kind: "completion" | "input",
   shouldPlay: () => boolean,
 ) {
+  const { sound, volume } = readSoundPreference();
+  const playSystemSound = window.desktopBridge?.playSystemSound;
+  if (sound !== "" && playSystemSound) {
+    await playSystemSound({ name: sound, volume }).catch(() => undefined);
+    return;
+  }
   if (!audioContext || audioContext.state !== "running") return;
   const context = audioContext;
   const url = kind === "completion" ? completionUrl : inputUrl;
@@ -126,7 +150,9 @@ export async function playNotificationSound(
     if (context.currentTime < (playingUntil.get(url) ?? 0)) return;
     const source = context.createBufferSource();
     source.buffer = decoded;
-    source.connect(context.destination);
+    const gain = context.createGain();
+    gain.gain.value = volume;
+    source.connect(gain).connect(context.destination);
     source.start();
     playingUntil.set(url, context.currentTime + decoded.duration);
   } catch {

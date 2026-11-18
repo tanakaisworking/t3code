@@ -140,6 +140,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     ipcRenderer.invoke(IpcChannels.FOCUS_THREAD_WINDOW_CHANNEL, threadKey),
   reportShownThread: (threadKey) =>
     ipcRenderer.invoke(IpcChannels.REPORT_SHOWN_THREAD_CHANNEL, threadKey),
+  listSystemSounds: () => ipcRenderer.invoke(IpcChannels.LIST_SYSTEM_SOUNDS_CHANNEL),
+  playSystemSound: (input) => ipcRenderer.invoke(IpcChannels.PLAY_SYSTEM_SOUND_CHANNEL, input),
   getPrimaryPasteEnabled: () => primaryPasteEnabled,
   getSystemLocale: () => {
     const result = ipcRenderer.sendSync(IpcChannels.GET_SYSTEM_LOCALE_CHANNEL);
