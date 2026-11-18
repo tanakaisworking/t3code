@@ -272,7 +272,6 @@ import {
 import { SidebarDraftBlock } from "./sidebar/SidebarDraftBlock";
 import { SidebarRecentBlock } from "./sidebar/SidebarRecentBlock";
 import {
-  ORGANIZE_SESSIONS_PROMPT,
   SidebarOrchestratorBlock,
   setOrchestratorThreadKey,
   useOrchestratorThreadKey,
@@ -1473,25 +1472,27 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // custom: this device's orchestrator thread and its "organize sessions" request.
   const orchestratorThreadKey = useOrchestratorThreadKey();
   const startOrchestratorTurn = useOrchestrationCommand(threadEnvironment.startTurn);
-  const organizeSessions = useStableCallback(async (thread: EnvironmentThreadShell) => {
-    const threadRef = scopeThreadRef(thread.environmentId, thread.id);
-    await startOrchestratorTurn({
-      environmentId: thread.environmentId,
-      input: {
-        threadId: thread.id,
-        message: {
-          messageId: newMessageId(),
-          role: "user",
-          text: ORGANIZE_SESSIONS_PROMPT,
-          attachments: [],
+  const sendOrchestratorPrompt = useStableCallback(
+    async (thread: EnvironmentThreadShell, prompt: string) => {
+      const threadRef = scopeThreadRef(thread.environmentId, thread.id);
+      await startOrchestratorTurn({
+        environmentId: thread.environmentId,
+        input: {
+          threadId: thread.id,
+          message: {
+            messageId: newMessageId(),
+            role: "user",
+            text: prompt,
+            attachments: [],
+          },
+          runtimeMode: thread.runtimeMode,
+          interactionMode: thread.interactionMode,
+          createdAt: new Date().toISOString(),
         },
-        runtimeMode: thread.runtimeMode,
-        interactionMode: thread.interactionMode,
-        createdAt: new Date().toISOString(),
-      },
-    });
-    await navigateToThread(threadRef);
-  });
+      });
+      await navigateToThread(threadRef);
+    },
+  );
 
   const handleThreadFileDrop = async (threadRef: ScopedThreadRef, files: File[]) => {
     const dropId = queuePendingFileDrop({ threadRef, files });
@@ -3577,7 +3578,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 renderRow={(thread) =>
                                   renderThreadRow(thread, "active", undefined, true)
                                 }
-                                onOrganize={() => organizeSessions(orchestratorThread)}
+                                onSendPrompt={(prompt) =>
+                                  sendOrchestratorPrompt(orchestratorThread, prompt)
+                                }
                               />,
                             ]
                           : []),
