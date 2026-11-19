@@ -3427,7 +3427,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         const isCard =
                           section === "active" || section === "pinned" || section === "working";
                         const rowVariant = recent
-                          ? "slim"
+                          ? "folder"
                           : folderRow
                             ? folderRowsMultiline
                               ? "folder-multiline"
