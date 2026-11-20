@@ -2,7 +2,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ContextMenuSource } from "@t3tools/contracts";
 import { ChevronDownIcon, SquarePenIcon } from "lucide-react";
-import { memo } from "react";
+import { memo, useState } from "react";
 
 import { cn } from "~/lib/utils";
 import { contextMenuSourceOf } from "../../contextMenuSource";
@@ -32,6 +32,9 @@ export function sidebarFolderRowId(projectKey: string) {
   return `folder:${projectKey}`;
 }
 
+// custom: folders reorder by native drag and drop, apart from the thread rows' dnd-kit.
+const PROJECT_FOLDER_DRAG_TYPE = "application/x-t3-project-folder";
+
 /**
  * A project folder in the boring sidebar. It reads like a shelf header: a trailing
  * count and chevron, with the count and a status dot only while it is closed, so a
@@ -48,8 +51,10 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
     position: { x: number; y: number },
     source: ContextMenuSource,
   ) => void;
+  onMoveProject: (draggedProjectKey: string, targetProjectKey: string) => void;
 }) {
   const { group, collapsed, hiddenThreads } = props;
+  const [dropTarget, setDropTarget] = useState(false);
   const rowId = sidebarFolderRowId(group.projectKey);
   const localLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
   const dot = collapsed
@@ -68,10 +73,32 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
   return (
     <li
       data-testid="sidebar-project-folder"
-      className="group/project-folder relative mt-2 list-none first:mt-0"
+      className={cn(
+        "group/project-folder relative mt-2 list-none first:mt-0",
+        dropTarget && "rounded-(--control-radius) ring-2 ring-primary/60",
+      )}
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes(PROJECT_FOLDER_DRAG_TYPE)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        setDropTarget(true);
+      }}
+      onDragLeave={() => setDropTarget(false)}
+      onDrop={(event) => {
+        const dragged = event.dataTransfer.getData(PROJECT_FOLDER_DRAG_TYPE);
+        setDropTarget(false);
+        if (!dragged) return;
+        event.preventDefault();
+        if (dragged !== group.projectKey) props.onMoveProject(dragged, group.projectKey);
+      }}
     >
       <button
         type="button"
+        draggable
+        onDragStart={(event) => {
+          event.dataTransfer.setData(PROJECT_FOLDER_DRAG_TYPE, group.projectKey);
+          event.dataTransfer.effectAllowed = "move";
+        }}
         data-sidebar-row={rowId}
         aria-expanded={!collapsed}
         onClick={() => props.onToggle(group)}

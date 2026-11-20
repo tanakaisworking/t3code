@@ -1257,6 +1257,23 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (isMobile) setOpenMobile(false);
     void handleNewThread(scopeProjectRef(group.environmentId, group.id));
   });
+  // custom: put the dragged project where the target is (before it moving up, after it moving down);
+  // switches the sidebar to manual project order.
+  const moveProjectGroup = useStableCallback(
+    (draggedProjectKey: string, targetProjectKey: string) => {
+      const visibleGroups = projectGroupsRef.current.filter((candidate) => !candidate.archived);
+      const dragged = visibleGroups.find((candidate) => candidate.projectKey === draggedProjectKey);
+      const target = visibleGroups.find((candidate) => candidate.projectKey === targetProjectKey);
+      if (!dragged || !target || dragged === target) return;
+      const keysOf = (candidate: SidebarProjectSnapshot) =>
+        candidate.memberProjects.map((member) => member.physicalProjectKey);
+      useUiStateStore
+        .getState()
+        .reorderProjects(visibleGroups.flatMap(keysOf), keysOf(dragged), keysOf(target));
+      updateClientSettings({ sidebarProjectSortOrder: "manual" });
+    },
+  );
+
   const handleProjectFolderContextMenu = useStableCallback(
     (
       group: SidebarProjectSnapshot,
@@ -1266,7 +1283,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const api = readLocalApi();
       if (!api) return;
       void (async () => {
-        // custom: move the project one place up or down; switches the sidebar to manual order.
         const visibleGroups = projectGroupsRef.current.filter((candidate) => !candidate.archived);
         const groupIndex = visibleGroups.findIndex(
           (candidate) => candidate.projectKey === group.projectKey,
@@ -1274,13 +1290,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         const moveProject = (offset: -1 | 1) => {
           const neighbor = visibleGroups[groupIndex + offset];
           if (groupIndex < 0 || !neighbor) return;
-          const keysOf = (candidate: SidebarProjectSnapshot) =>
-            candidate.memberProjects.map((member) => member.physicalProjectKey);
-          const currentOrder = visibleGroups.flatMap(keysOf);
-          const [dragged, target] =
-            offset === -1 ? [keysOf(group), keysOf(neighbor)] : [keysOf(neighbor), keysOf(group)];
-          useUiStateStore.getState().reorderProjects(currentOrder, dragged, target);
-          updateClientSettings({ sidebarProjectSortOrder: "manual" });
+          moveProjectGroup(group.projectKey, neighbor.projectKey);
         };
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
@@ -3640,6 +3650,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 onToggle={toggleProjectFolder}
                                 onNewThread={startThreadInProjectFolder}
                                 onContextMenu={handleProjectFolderContextMenu}
+                                onMoveProject={moveProjectGroup}
                               />,
                             );
                             for (const thread of folder.threads) {
