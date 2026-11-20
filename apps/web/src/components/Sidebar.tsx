@@ -133,7 +133,7 @@ import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
 import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { registerSettleAndAdvance } from "../settleAndAdvance";
 import { startNewThreadFromContext } from "../lib/chatThreadActions";
-import { useClientSettings } from "../hooks/useSettings";
+import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { useNowMinute } from "../hooks/useNowMinute";
@@ -1266,11 +1266,31 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const api = readLocalApi();
       if (!api) return;
       void (async () => {
+        // custom: move the project one place up or down; switches the sidebar to manual order.
+        const visibleGroups = projectGroupsRef.current.filter((candidate) => !candidate.archived);
+        const groupIndex = visibleGroups.findIndex(
+          (candidate) => candidate.projectKey === group.projectKey,
+        );
+        const moveProject = (offset: -1 | 1) => {
+          const neighbor = visibleGroups[groupIndex + offset];
+          if (groupIndex < 0 || !neighbor) return;
+          const keysOf = (candidate: SidebarProjectSnapshot) =>
+            candidate.memberProjects.map((member) => member.physicalProjectKey);
+          const currentOrder = visibleGroups.flatMap(keysOf);
+          const [dragged, target] =
+            offset === -1 ? [keysOf(group), keysOf(neighbor)] : [keysOf(neighbor), keysOf(group)];
+          useUiStateStore.getState().reorderProjects(currentOrder, dragged, target);
+          updateClientSettings({ sidebarProjectSortOrder: "manual" });
+        };
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             [
               { id: "new-thread", label: "New thread" },
               { id: "copy-path", label: "Copy path" },
+              ...(groupIndex > 0 ? [{ id: "move-up", label: "Move up" }] : []),
+              ...(groupIndex >= 0 && groupIndex < visibleGroups.length - 1
+                ? [{ id: "move-down", label: "Move down" }]
+                : []),
               ...(canPinProject(group)
                 ? [
                     group.pinned
@@ -1291,6 +1311,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "copy-path":
             copyPathToClipboard(group.workspaceRoot, { path: group.workspaceRoot });
+            return;
+          case "move-up":
+            moveProject(-1);
+            return;
+          case "move-down":
+            moveProject(1);
             return;
           case "pin":
           case "unpin":
