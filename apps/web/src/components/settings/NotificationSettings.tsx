@@ -1,4 +1,5 @@
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
+import { useGT, useMessages } from "gt-react";
 import { useEffect, useState } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
@@ -17,10 +18,13 @@ import {
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SettingsRow } from "./settingsLayout";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 
 export function NotificationSettings() {
+  const searchableSetting = useSearchableSetting();
+  const gt = useGT();
+  const m = useMessages();
   const mode = useScopedSettings((settings) => settings.notificationMode);
   const updateSettings = useUpdateScopedSettings();
   const [permissionMessage, setPermissionMessage] = useState<string | null>(null);
@@ -32,7 +36,9 @@ export function NotificationSettings() {
         {...searchableSetting("thread-notifications")}
         description={
           permissionMessage ??
-          "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while T3 Code is open."
+          gt(
+            "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while T3 Code is open.",
+          )
         }
         control={
           <Select
@@ -51,7 +57,9 @@ export function NotificationSettings() {
               if (hasDesktopNotifications(value)) {
                 if (typeof Notification === "undefined" || !window.isSecureContext) {
                   setPermissionMessage(
-                    "Notifications need a supported browser over HTTPS, or the desktop app. Sound only is still available.",
+                    gt(
+                      "Notifications need a supported browser over HTTPS, or the desktop app. Sound only is still available.",
+                    ),
                   );
                   return;
                 }
@@ -60,13 +68,17 @@ export function NotificationSettings() {
                 setRequesting(false);
                 if (permission._tag === "Failure") {
                   setPermissionMessage(
-                    "Notifications are unavailable in this browser. Sound only is still available.",
+                    gt(
+                      "Notifications are unavailable in this browser. Sound only is still available.",
+                    ),
                   );
                   return;
                 }
                 if (permission.value !== "granted") {
                   setPermissionMessage(
-                    "Allow notifications in your browser or system settings, then choose this option again. Sound only is still available.",
+                    gt(
+                      "Allow notifications in your browser or system settings, then choose this option again. Sound only is still available.",
+                    ),
                   );
                   return;
                 }
@@ -74,13 +86,17 @@ export function NotificationSettings() {
               updateSettings({ notificationMode: value });
             }}
           >
-            <SelectTrigger size="sm" className="w-full sm:w-56" aria-label="Thread notifications">
-              <SelectValue>{NOTIFICATION_MODE_LABELS[mode]}</SelectValue>
+            <SelectTrigger
+              size="sm"
+              className="w-full sm:w-56"
+              aria-label={gt("Thread notifications")}
+            >
+              <SelectValue>{m(NOTIFICATION_MODE_LABELS[mode])}</SelectValue>
             </SelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
               {Object.entries(NOTIFICATION_MODE_LABELS).map(([value, label]) => (
                 <SelectItem key={value} hideIndicator value={value}>
-                  {label}
+                  {m(label)}
                 </SelectItem>
               ))}
             </SelectPopup>
@@ -96,6 +112,7 @@ const DEFAULT_SOUND_VALUE = "__t3-default";
 
 /** custom: pick an OS alert sound (desktop) and a volume for notification sounds. */
 function NotificationSoundSettings() {
+  const gt = useGT();
   const [sound, setSound] = useLocalStorage(NOTIFICATION_SOUND_KEY, "", NOTIFICATION_SOUND_SCHEMA);
   const [volume, setVolume] = useLocalStorage(
     NOTIFICATION_VOLUME_KEY,
@@ -118,8 +135,8 @@ function NotificationSoundSettings() {
     <>
       {systemSounds.length > 0 ? (
         <SettingsRow
-          title="Notification sound"
-          description="T3 Code's own sounds, or a system alert sound."
+          title={gt("Notification sound")}
+          description={gt("T3 Code's own sounds, or a system alert sound.")}
           control={
             <Select
               value={sound === "" ? DEFAULT_SOUND_VALUE : sound}
@@ -128,12 +145,16 @@ function NotificationSoundSettings() {
                 setSound(value === DEFAULT_SOUND_VALUE ? "" : value);
               }}
             >
-              <SelectTrigger size="sm" className="w-full sm:w-56" aria-label="Notification sound">
-                <SelectValue>{sound === "" ? "T3 Code default" : sound}</SelectValue>
+              <SelectTrigger
+                size="sm"
+                className="w-full sm:w-56"
+                aria-label={gt("Notification sound")}
+              >
+                <SelectValue>{sound === "" ? gt("T3 Code default") : sound}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem hideIndicator value={DEFAULT_SOUND_VALUE}>
-                  T3 Code default
+                  {gt("T3 Code default")}
                 </SelectItem>
                 {systemSounds.map((name) => (
                   <SelectItem key={name} hideIndicator value={name}>
@@ -146,8 +167,8 @@ function NotificationSoundSettings() {
         />
       ) : null}
       <SettingsRow
-        title="Notification volume"
-        description="100% is the original level; raise it if alerts are hard to hear."
+        title={gt("Notification volume")}
+        description={gt("100% is the original level; raise it if alerts are hard to hear.")}
         control={
           <div className="flex w-full items-center gap-2 sm:w-56">
             <input
@@ -156,7 +177,7 @@ function NotificationSoundSettings() {
               max={4}
               step={0.25}
               value={volume}
-              aria-label="Notification volume"
+              aria-label={gt("Notification volume")}
               className="min-w-0 flex-1 accent-primary"
               onChange={(event) => setVolume(Number(event.currentTarget.value))}
               onPointerUp={preview}
@@ -165,7 +186,7 @@ function NotificationSoundSettings() {
               {Math.round(volume * 100)}%
             </span>
             <Button size="compact" variant="outline" onClick={preview}>
-              Test
+              {gt("Test")}
             </Button>
           </div>
         }

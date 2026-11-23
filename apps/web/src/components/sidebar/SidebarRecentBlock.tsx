@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- custom fork UI, kept untranslated */
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { memo, type ReactNode, useState } from "react";

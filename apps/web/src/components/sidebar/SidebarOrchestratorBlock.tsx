@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- custom fork UI, kept untranslated */
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import * as Schema from "effect/Schema";
 import { EllipsisIcon, ListChecksIcon } from "lucide-react";
