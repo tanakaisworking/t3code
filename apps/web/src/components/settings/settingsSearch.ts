@@ -525,6 +525,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["beta tab autocomplete predict next message claude codex ghost text"],
   },
   {
+    id: "bots-beta",
+    title: "Bots",
+    to: "/settings/labs",
+    scope: "environment",
+    searchTerms: ["beta bot coordinator workers delegate inbox needs you orchestration"],
+  },
+  {
     id: "simlock-hosts",
     title: "Simlock device hosts (alpha)",
     to: "/settings/labs",

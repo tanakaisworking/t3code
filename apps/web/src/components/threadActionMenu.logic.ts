@@ -21,6 +21,8 @@ export type ThreadActionMenuId =
   | "regenerate-title"
   | "mark-unread"
   | "share-guest"
+  | "make-bot"
+  | "edit-bot"
   | "copy"
   | "copy-path"
   | "copy-branch"
@@ -95,6 +97,8 @@ export interface ThreadActionMenuState {
   readonly canShareWithGuest?: boolean;
   /** A No project thread with its own folder, on a server that can promote it. */
   readonly canTurnIntoProject?: boolean;
+  /** Bots (Labs): make a listed thread a bot, or edit the bot it is. */
+  readonly botAction?: "make" | "edit" | null;
 }
 
 /** Local navigation, read markers, and copying remain available to read-only clients. */
@@ -182,6 +186,11 @@ export function buildThreadActionMenuItems(
     ...(state.canShareWithGuest
       ? [{ id: "share-guest" as const, label: "Share with guest", icon: "user-plus" }]
       : []),
+    ...(state.botAction === "make"
+      ? [{ id: "make-bot" as const, label: "Make bot…", icon: "user-plus" }]
+      : state.botAction === "edit"
+        ? [{ id: "edit-bot" as const, label: "Edit bot…", icon: "pencil" }]
+        : []),
     ...(state.projectFilter
       ? [
           {

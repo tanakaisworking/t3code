@@ -23,6 +23,7 @@ export function LabsSettingsPanel() {
         {hasCloudPublicConfig() ? <GuestLinksRowWithSignIn /> : <GuestLinksRow />}
         <LinkedEnvironmentsRow />
         <PromptSuggestionsRow />
+        <BotsRow />
         <SimlockHostsRow />
         <FastWorktreeCheckoutRow />
       </SettingsSection>
@@ -184,6 +185,27 @@ function PromptSuggestionsRow() {
             updateSettings({ promptSuggestionsEnabled: Boolean(checked) })
           }
           aria-label="Suggest next prompt"
+        />
+      }
+    />
+  );
+}
+
+function BotsRow() {
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("bots-beta")}
+      settingKeys={["botsEnabled"]}
+      description="Make a thread a persistent bot from its menu. Its workers fold under one sidebar row, and approvals and questions from every project gather in Needs you. Off, bots are ignored."
+      control={
+        <ScopedSwitch
+          settingKeys={["botsEnabled"]}
+          checked={settings.botsEnabled}
+          onCheckedChange={(checked) => updateSettings({ botsEnabled: Boolean(checked) })}
+          aria-label="Bots"
         />
       }
     />

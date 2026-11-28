@@ -102,6 +102,9 @@ import {
 } from "../keybindings";
 import { isModelPickerOpen } from "../modelPickerVisibility";
 import { isMacPlatform } from "~/lib/utils";
+import { SidebarBots } from "./bots/SidebarBots";
+import { botMenuAction, runBotMenuAction, useBotThreadKeys } from "../state/bots";
+import { withoutBotThreads } from "@t3tools/client-runtime/state/bots";
 import { readLocalApi } from "../localApi";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
@@ -1099,6 +1102,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ),
         );
   const threads = useQuietThreadShells();
+  const botThreadKeys = useBotThreadKeys();
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0
@@ -1339,7 +1343,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     serverConfigs,
     connectedEnvironmentIds,
     optimisticDrop,
-    threads: listedThreads,
+    // A bot's thread is its bot row, not a thread row.
+    threads: withoutBotThreads(listedThreads, botThreadKeys),
     delegatedUnderParent,
     routeRowThreadKey,
     folderGroups: boringSidebarEnabled
@@ -2657,6 +2662,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 canShareWithGuestAtom(threadRef.environmentId),
               ),
               canTurnIntoProject: canTurnThreadIntoProject(threadRef),
+              botAction: botMenuAction(thread),
               supports: {
                 settlement: configLoaded,
                 autoSettleOptOut: supportsAutoSettleOptOut,
@@ -2778,6 +2784,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           }
           case "rename":
             startThreadRename(threadRef, thread.title);
+            return;
+          case "make-bot":
+          case "edit-bot":
+            runBotMenuAction(clicked.value, thread);
             return;
           case "share-guest":
             openGuestShareDialog(threadRef);
@@ -3322,6 +3332,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 "No threads yet"
               )}
             </div>
+          ) : null}
+          {!isSearchingThreads ? (
+            <SidebarBots
+              scopedProjectKeys={scopedProjectKeys}
+              activeThreadKey={routeRowThreadKey}
+            />
           ) : null}
           {!isSearchingThreads ? (
             <TooltipProvider
