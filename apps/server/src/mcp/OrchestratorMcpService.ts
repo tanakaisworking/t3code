@@ -109,6 +109,7 @@ import {
   delegatedTaskRuns,
   runOutcome,
 } from "../orchestration-v2/RestartBackgroundNote.ts";
+import { BotDelegationGuard, type BotDelegationRefused } from "../bots/BotDelegationGuard.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { placeholderThreadTitle } from "../orchestration-v2/placeholderThreadTitle.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
@@ -245,6 +246,9 @@ const isThreadManagementError = Schema.is(ThreadManagementService.ThreadManageme
 function failure(code: OrchestratorMcpFailure["code"], message: string): OrchestratorMcpFailure {
   return new OrchestratorMcpFailure({ code, message });
 }
+
+const botRefusal = (refused: BotDelegationRefused) =>
+  Effect.fail(failure("invalid_request", refused.message));
 
 function threadManagementFailure(error: unknown): OrchestratorMcpFailure {
   if (!isThreadManagementError(error)) return failure("orchestration_error", errorMessage(error));
@@ -1261,6 +1265,7 @@ function timelineItemsWithinBudget(
 const make = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom;
   const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+  const botGuard = yield* BotDelegationGuard;
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   const providerAdapters = yield* ProviderAdapterRegistry.ProviderAdapterRegistryV2;
   const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
@@ -2677,10 +2682,15 @@ const make = Effect.gen(function* () {
         yield* requireCapability(callerScope);
         const scope = yield* requireThreadScope(callerScope, "delegate_task");
         // The task's child runs as an ordinary thread there; this thread keeps the task.
-        const { taskId } = yield* remoteDelegation.delegate(scope, {
-          ...input,
-          target: { ...input.target, environmentId },
-        });
+        const { taskId } = yield* botGuard
+          .guard(
+            scope.thread.threadId,
+            remoteDelegation.delegate(scope, {
+              ...input,
+              target: { ...input.target, environmentId },
+            }),
+          )
+          .pipe(Effect.catchTags({ BotDelegationRefused: botRefusal }));
         return yield* input.mode === "wait"
           ? awaitTask(scope, taskId, taskId, input.timeoutMs)
           : readTask(scope, taskId, false, true);
@@ -2764,7 +2774,7 @@ const make = Effect.gen(function* () {
       // ThreadManagementService.dispatch is the chokepoint for this command
       // type's own enablement check, using the same command id and its
       // receipt-replay exemption, so no separate assert runs here.
-      const result = yield* threadManagement
+      const dispatchTask = threadManagement
         .dispatch({
           type: "delegated_task.request",
           createdBy: "agent",
@@ -2794,6 +2804,12 @@ const make = Effect.gen(function* () {
                 ),
           ),
         );
+      // A receipt replay starts no new worker, so it skips the bot's limits.
+      const result = yield* isRetryOfAcceptedDelegation
+        ? dispatchTask
+        : botGuard
+            .guard(scope.thread.threadId, dispatchTask)
+            .pipe(Effect.catchTags({ BotDelegationRefused: botRefusal }));
       const taskEvent = result.storedEvents.find(
         (stored) =>
           stored.event.type === "subagent.updated" && stored.event.payload.origin === "app_owned",

@@ -73,6 +73,7 @@ import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
 import type { McpInvocationScope } from "./McpInvocationContext.ts";
 import { idleThreadProjection, liveThreadShell } from "./McpToolAccess.testkit.ts";
+import { BotDelegationGuard, BotDelegationRefused } from "../bots/BotDelegationGuard.ts";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import { resolveRuntimeMode } from "./delegatedTaskModes.ts";
 import type { ProjectionRecordFilter } from "../orchestration-v2/ProjectionStore.ts";
@@ -2528,6 +2529,73 @@ describe("OrchestratorMcpService provider resolution", () => {
       assert.equal(error.code, "orchestration_error");
       assert.equal(error.message, "Unable to create delegated task: refused by the orchestrator");
     }),
+  );
+
+  it.effect(
+    "refuses a delegation the parent's bot does not allow, but replays an accepted one",
+    () =>
+      Effect.gen(function* () {
+        const dispatched: Array<string> = [];
+        const layerDependencies = (accepted: boolean) =>
+          Layer.mergeAll(
+            NodeServices.layer,
+            NodeCrypto.layer,
+            Layer.mock(ThreadManagementService.ThreadManagementService)({
+              hasReceipt: () => Effect.succeed(accepted),
+              getThreadRecords: () => Effect.succeed(parentProjection([])),
+              dispatch: (command) =>
+                Effect.sync(() => dispatched.push(command.type)).pipe(
+                  Effect.andThen(
+                    Effect.fail(
+                      new OrchestratorDispatchError({
+                        commandId: command.commandId,
+                        commandType: command.type,
+                        cause: new Error("stop after dispatch"),
+                      }) as never,
+                    ),
+                  ),
+                ),
+            }),
+            ServerSettings.layerTest(),
+            providerRegistryLayer([
+              providerSnapshot({
+                instanceId: codexInstanceId,
+                driver: ProviderDriverKind.make("codex"),
+                model: "gpt-5.4",
+              }),
+            ]),
+            adapterRegistryLayer([codexInstanceId]),
+            Layer.mock(ProjectService.ProjectService)({}),
+            Layer.mock(SecretRequests.SecretRequests)({}),
+            Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+            Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+            Layer.succeed(BotDelegationGuard, {
+              guard: () => Effect.fail(new BotDelegationRefused({ message: "Bot is paused." })),
+            }),
+          );
+        const delegate = (accepted: boolean) =>
+          Effect.gen(function* () {
+            const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+            return yield* service
+              .delegateTask(scope, {
+                task: "Summarize the diff.",
+                mode: "async",
+                clientRequestId: "delegate-bot-guard",
+              })
+              .pipe(Effect.flip);
+          }).pipe(
+            Effect.provide(
+              layerOrchestratorService.pipe(Layer.provide(layerDependencies(accepted))),
+            ),
+          );
+        const refused = yield* delegate(false);
+        assert.equal(refused.code, "invalid_request");
+        assert.equal(refused.message, "Bot is paused.");
+        assert.deepEqual(dispatched, []);
+        // The original call already started its worker, so its retry is not a new worker.
+        yield* delegate(true);
+        assert.deepEqual(dispatched, ["delegated_task.request"]);
+      }),
   );
 
   it.effect.each([
