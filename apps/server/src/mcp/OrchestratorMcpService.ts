@@ -2682,15 +2682,14 @@ const make = Effect.gen(function* () {
         yield* requireCapability(callerScope);
         const scope = yield* requireThreadScope(callerScope, "delegate_task");
         // The task's child runs as an ordinary thread there; this thread keeps the task.
-        const { taskId } = yield* botGuard
-          .guard(
-            scope.thread.threadId,
-            remoteDelegation.delegate(scope, {
-              ...input,
-              target: { ...input.target, environmentId },
-            }),
-          )
+        // Only the check holds the bot's lock: the launch is a round trip to the other machine.
+        yield* botGuard
+          .guard(scope.thread.threadId, Effect.void)
           .pipe(Effect.catchTags({ BotDelegationRefused: botRefusal }));
+        const { taskId } = yield* remoteDelegation.delegate(scope, {
+          ...input,
+          target: { ...input.target, environmentId },
+        });
         return yield* input.mode === "wait"
           ? awaitTask(scope, taskId, taskId, input.timeoutMs)
           : readTask(scope, taskId, false, true);
