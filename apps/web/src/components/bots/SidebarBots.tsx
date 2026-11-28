@@ -25,6 +25,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { Button } from "../ui/button";
 import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
+import { useSidebar } from "../ui/sidebar";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { openBotDialog } from "./BotDialog";
 
@@ -37,8 +38,12 @@ type BotMenuId = "open" | "edit" | "pause" | "resume" | "unregister";
 
 function useOpenThread() {
   const router = useRouter();
-  return (ref: ScopedThreadRef) =>
+  const { isMobile, setOpenMobile } = useSidebar();
+  return (ref: ScopedThreadRef) => {
+    // On a phone the sidebar is a sheet over the thread; close it as thread rows do.
+    if (isMobile) setOpenMobile(false);
     void router.navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(ref) });
+  };
 }
 
 /**
