@@ -9,6 +9,7 @@ import {
   DEFAULT_BOT_MAX_CONCURRENT_WORKERS,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
+import { T, useGT } from "gt-react";
 import { useEffect, useId, useState } from "react";
 import { create } from "zustand";
 
@@ -62,6 +63,7 @@ const dialogKey = (request: BotDialogRequest) =>
 
 function BotDialog({ request }: { readonly request: BotDialogRequest }) {
   const id = useId();
+  const gt = useGT();
   const existing = request.mode === "edit" ? request.bot : null;
   const [name, setName] = useState(
     request.mode === "edit" ? request.bot.name : request.title.slice(0, 80),
@@ -112,7 +114,7 @@ function BotDialog({ request }: { readonly request: BotDialogRequest }) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: existing === null ? "Could not make the bot" : "Could not save the bot",
+          title: existing === null ? gt("Could not make the bot") : gt("Could not save the bot"),
           description: error instanceof Error ? error.message : String(error),
         }),
       );
@@ -137,16 +139,22 @@ function BotDialog({ request }: { readonly request: BotDialogRequest }) {
           }}
         >
           <DialogHeader>
-            <DialogTitle>{existing === null ? "Make this thread a bot" : "Edit bot"}</DialogTitle>
+            <DialogTitle>
+              {existing === null ? gt("Make this thread a bot") : gt("Edit bot")}
+            </DialogTitle>
             <DialogDescription>
-              A bot keeps this thread as its conversation and delegates work to workers. Workers
-              fold under the bot in the sidebar, and anything that needs you lands in Needs you.
+              <T>
+                A bot keeps this thread as its conversation and delegates work to workers. Workers
+                fold under the bot in the sidebar, and anything that needs you lands in Needs you.
+              </T>
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
-                <Label htmlFor={`${id}-name`}>Name</Label>
+                <Label htmlFor={`${id}-name`}>
+                  <T>Name</T>
+                </Label>
                 <Input
                   id={`${id}-name`}
                   value={name}
@@ -156,32 +164,42 @@ function BotDialog({ request }: { readonly request: BotDialogRequest }) {
                 />
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor={`${id}-role`}>Role</Label>
+                <Label htmlFor={`${id}-role`}>
+                  <T>Role</T>
+                </Label>
                 <Input
                   id={`${id}-role`}
                   value={role}
                   maxLength={200}
-                  placeholder="Product coordinator"
+                  placeholder={gt("Product coordinator")}
                   onChange={(event) => setRole(event.target.value)}
                 />
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor={`${id}-instructions`}>Instructions (Markdown)</Label>
+                <Label htmlFor={`${id}-instructions`}>
+                  <T>Instructions (Markdown)</T>
+                </Label>
                 <Textarea
                   id={`${id}-instructions`}
                   value={instructions}
                   maxLength={20_000}
                   rows={6}
-                  placeholder="What this bot is responsible for, and how it should report back."
+                  placeholder={gt(
+                    "What this bot is responsible for, and how it should report back.",
+                  )}
                   onChange={(event) => setInstructions(event.target.value)}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Saving sends the role and instructions to the bot's thread as a message, so the
-                  bot starts a turn when they change.
+                  <T>
+                    Saving sends the role and instructions to the bot's thread as a message, so the
+                    bot starts a turn when they change.
+                  </T>
                 </p>
               </div>
               <div className="flex flex-col gap-2">
-                <Label htmlFor={`${id}-max-workers`}>Workers at once</Label>
+                <Label htmlFor={`${id}-max-workers`}>
+                  <T>Workers at once</T>
+                </Label>
                 <NumberField
                   id={`${id}-max-workers`}
                   value={maxWorkers}
@@ -198,17 +216,17 @@ function BotDialog({ request }: { readonly request: BotDialogRequest }) {
                   </NumberFieldGroup>
                 </NumberField>
                 <p className="text-xs text-muted-foreground">
-                  The bot cannot start more workers than this until one finishes.
+                  <T>The bot cannot start more workers than this until one finishes.</T>
                 </p>
               </div>
             </div>
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={close}>
-              Cancel
+              <T>Cancel</T>
             </Button>
             <Button type="submit" disabled={saving || trimmedName === ""}>
-              {existing === null ? "Make bot" : "Save"}
+              {existing === null ? gt("Make bot") : gt("Save")}
             </Button>
           </DialogFooter>
         </form>
