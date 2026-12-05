@@ -118,7 +118,7 @@ function NeedsYou({ items }: { readonly items: ReadonlyArray<InboxItem> }) {
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate">{item.thread.title}</span>
                   <span className="truncate text-2xs text-sidebar-muted-foreground">
-                    {item.kind === "approval" ? gt("Approval") : gt("Question")}
+                    {item.kind === "approval" ? gt`Approval` : gt`Question`}
                     {context === "" ? "" : ` · ${context}`}
                   </span>
                 </span>
@@ -137,13 +137,12 @@ function botStatusLabel(
   const needsYou =
     summary.workers.needs_you.length +
     (summary.thread && botWorkerState(summary.thread) === "needs_you" ? 1 : 0);
-  if (needsYou > 0)
-    return { label: gt("Needs you {count}", { count: needsYou }), tone: "attention" };
-  if (summary.bot.status === "paused") return { label: gt("Paused"), tone: "muted" };
+  if (needsYou > 0) return { label: gt`Needs you ${{ count: needsYou }}`, tone: "attention" };
+  if (summary.bot.status === "paused") return { label: gt`Paused`, tone: "muted" };
   const working =
     summary.workers.running.length > 0 ||
     (summary.thread !== null && botWorkerState(summary.thread) === "running");
-  return working ? { label: gt("Working"), tone: "muted" } : null;
+  return working ? { label: gt`Working`, tone: "muted" } : null;
 }
 
 function BotRow({
@@ -185,14 +184,14 @@ function BotRow({
     if (!api) return;
     const canOperate = readEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
     const items: ReadonlyArray<ContextMenuItem<BotMenuId>> = [
-      { id: "open", label: gt("Open bot thread"), icon: "message-square" },
-      { id: "edit", label: gt("Edit bot…"), icon: "pencil", disabled: !canOperate },
+      { id: "open", label: gt`Open bot thread`, icon: "message-square" },
+      { id: "edit", label: gt`Edit bot…`, icon: "pencil", disabled: !canOperate },
       bot.status === "paused"
-        ? { id: "resume", label: gt("Resume bot"), icon: "clock", disabled: !canOperate }
-        : { id: "pause", label: gt("Pause bot"), icon: "clock", disabled: !canOperate },
+        ? { id: "resume", label: gt`Resume bot`, icon: "clock", disabled: !canOperate }
+        : { id: "pause", label: gt`Pause bot`, icon: "clock", disabled: !canOperate },
       {
         id: "unregister",
-        label: gt("Unregister bot"),
+        label: gt`Unregister bot`,
         icon: "trash",
         destructive: true,
         separatorBefore: true,
@@ -209,33 +208,28 @@ function BotRow({
         return;
       case "resume":
         report(
-          gt("Could not resume the bot"),
+          gt`Could not resume the bot`,
           await setStatus({ environmentId, input: { id: bot.id, status: "active" } }),
         );
         return;
       case "pause": {
         const confirmed = await api.dialogs.confirm(
-          gt(
-            'Pause bot "{name}"?\nThis stops its current turn and every running worker. It starts no workers until you resume it.',
-            { name: bot.name },
-          ),
+          gt`Pause bot "${{ name: bot.name }}"?\nThis stops its current turn and every running worker. It starts no workers until you resume it.`,
         );
         if (!confirmed) return;
         report(
-          gt("Could not pause the bot"),
+          gt`Could not pause the bot`,
           await setStatus({ environmentId, input: { id: bot.id, status: "paused" } }),
         );
         return;
       }
       case "unregister": {
         const confirmed = await api.dialogs.confirm(
-          gt('Unregister bot "{name}"?\nIts thread and workers stay as ordinary threads.', {
-            name: bot.name,
-          }),
+          gt`Unregister bot "${{ name: bot.name }}"?\nIts thread and workers stay as ordinary threads.`,
         );
         if (!confirmed) return;
         report(
-          gt("Could not unregister the bot"),
+          gt`Could not unregister the bot`,
           await deleteBot({ environmentId, input: { id: bot.id } }),
         );
         return;
@@ -280,7 +274,7 @@ function BotRow({
         <Button
           size="icon-micro"
           variant="ghost-muted"
-          aria-label={gt("Actions for {name}", { name: bot.name })}
+          aria-label={gt`Actions for ${{ name: bot.name }}`}
           onClick={(event) => {
             const rect = event.currentTarget.getBoundingClientRect();
             void openMenu({ x: rect.left, y: rect.bottom });
@@ -296,12 +290,8 @@ function BotRow({
           data-testid="sidebar-bot-workers-toggle"
         >
           {workers.failed.length === 0 && workers.stopped.length === 0
-            ? gt("Workers ({running} running)", { running: liveCount })
-            : gt("Workers ({running} running, {failed} failed, {stopped} stopped)", {
-                running: liveCount,
-                failed: workers.failed.length,
-                stopped: workers.stopped.length,
-              })}
+            ? gt`Workers (${{ running: liveCount }} running)`
+            : gt`Workers (${{ running: liveCount }} running, ${{ failed: workers.failed.length }} failed, ${{ stopped: workers.stopped.length }} stopped)`}
         </CollapsibleSectionHeader>
         {workersExpanded ? <WorkerRows threads={live} onOpen={openThread} /> : null}
         <CollapsibleSectionHeader
@@ -309,7 +299,7 @@ function BotRow({
           onClick={() => setCompletedExpanded((value) => !value)}
           data-testid="sidebar-bot-completed-toggle"
         >
-          {gt("Completed ({count})", { count: workers.completed.length })}
+          {gt`Completed (${{ count: workers.completed.length }})`}
         </CollapsibleSectionHeader>
         {completedExpanded ? (
           <>

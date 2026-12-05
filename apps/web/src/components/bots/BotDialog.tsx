@@ -114,7 +114,7 @@ function BotDialog({ request }: { readonly request: BotDialogRequest }) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: existing === null ? gt("Could not make the bot") : gt("Could not save the bot"),
+          title: existing === null ? gt`Could not make the bot` : gt`Could not save the bot`,
           description: error instanceof Error ? error.message : String(error),
         }),
       );
@@ -140,7 +140,7 @@ function BotDialog({ request }: { readonly request: BotDialogRequest }) {
         >
           <DialogHeader>
             <DialogTitle>
-              {existing === null ? gt("Make this thread a bot") : gt("Edit bot")}
+              {existing === null ? gt`Make this thread a bot` : gt`Edit bot`}
             </DialogTitle>
             <DialogDescription>
               <T>
@@ -171,7 +171,7 @@ function BotDialog({ request }: { readonly request: BotDialogRequest }) {
                   id={`${id}-role`}
                   value={role}
                   maxLength={200}
-                  placeholder={gt("Product coordinator")}
+                  placeholder={gt`Product coordinator`}
                   onChange={(event) => setRole(event.target.value)}
                 />
               </div>
@@ -184,9 +184,7 @@ function BotDialog({ request }: { readonly request: BotDialogRequest }) {
                   value={instructions}
                   maxLength={20_000}
                   rows={6}
-                  placeholder={gt(
-                    "What this bot is responsible for, and how it should report back.",
-                  )}
+                  placeholder={gt`What this bot is responsible for, and how it should report back.`}
                   onChange={(event) => setInstructions(event.target.value)}
                 />
                 <p className="text-xs text-muted-foreground">
@@ -226,7 +224,7 @@ function BotDialog({ request }: { readonly request: BotDialogRequest }) {
               <T>Cancel</T>
             </Button>
             <Button type="submit" disabled={saving || trimmedName === ""}>
-              {existing === null ? gt("Make bot") : gt("Save")}
+              {existing === null ? gt`Make bot` : gt`Save`}
             </Button>
           </DialogFooter>
         </form>

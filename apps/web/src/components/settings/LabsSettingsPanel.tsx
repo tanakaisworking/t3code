@@ -339,15 +339,13 @@ function BotsRow() {
       serverScoped
       {...searchableSetting("bots-beta")}
       settingKeys={["botsEnabled"]}
-      description={gt(
-        "Make a thread a persistent bot from its menu. Its workers fold under one sidebar row, and approvals and questions from every project gather in Needs you. Off, bots are ignored.",
-      )}
+      description={gt`Make a thread a persistent bot from its menu. Its workers fold under one sidebar row, and approvals and questions from every project gather in Needs you. Off, bots are ignored.`}
       control={
         <ScopedSwitch
           settingKeys={["botsEnabled"]}
           checked={settings.botsEnabled}
           onCheckedChange={(checked) => updateSettings({ botsEnabled: Boolean(checked) })}
-          aria-label={gt("Bots")}
+          aria-label={gt`Bots`}
         />
       }
     />
