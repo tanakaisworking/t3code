@@ -109,6 +109,41 @@ const evaluating = new NodeAsyncHooks.AsyncLocalStorage<Evaluation>();
 let loads = 0;
 const required = NodeModule.createRequire(import.meta.url);
 
+// A load's `?n` reaches only the file itself, so a file it imports would keep its first version.
+// Packages keep theirs: they do not change while the server runs.
+let reloadingImports: NodeModule.ModuleHooks | undefined;
+/** The local files each load imported or failed to find, by its `?n`, so a rescan sees a helper change. */
+const importsOf = new Map<string, Set<string>>();
+const reloadImports = () => {
+  reloadingImports ??= NodeModule.registerHooks({
+    resolve(specifier, context, next) {
+      const load = context.parentURL?.startsWith("file:")
+        ? /\?\d+$/.exec(context.parentURL)?.[0]
+        : undefined;
+      let resolved: ReturnType<typeof next>;
+      try {
+        resolved = next(specifier, context);
+      } catch (error) {
+        // A local file not created yet: kept with the rest, so creating it reaches the rescan.
+        if (load !== undefined && /^\.{0,2}\//.test(specifier)) {
+          importsOf.get(load)?.add(NodeURL.fileURLToPath(new URL(specifier, context.parentURL)));
+        }
+        throw error;
+      }
+      if (
+        load === undefined ||
+        !resolved.url.startsWith("file:") ||
+        resolved.url.includes("?") ||
+        resolved.url.includes("/node_modules/")
+      ) {
+        return resolved;
+      }
+      importsOf.get(load)?.add(NodeURL.fileURLToPath(resolved.url));
+      return { ...resolved, url: resolved.url + load };
+    },
+  });
+};
+
 /** A file with no `import` or `export` loads as CommonJS, which Node keeps by path, not address. */
 const forget = (file: string) => {
   delete required.cache[file];
@@ -185,11 +220,13 @@ const evaluate = async (url: string, evaluation: Evaluation): Promise<ReadonlyAr
 /**
  * The workflows a file defines: every `T3.workflow(…)` it calls, and any list it exports.
  * `load` tells one loading of a file from the next: Node keeps a module by its address, so the
- * same address would give back the file as it was the first time.
+ * same address would give back the file as it was the first time. `imports` collects the local
+ * files it imported, including ones it could not find.
  */
 export const loadDefinitions = Effect.fn("WorkflowRuntime.loadDefinitions")(function* (
   module: string,
   load = 0,
+  imports = new Set<string>(),
   deadlineMs = LOAD_DEADLINE_MS,
 ) {
   const path = yield* Path.Path;
@@ -199,8 +236,11 @@ export const loadDefinitions = Effect.fn("WorkflowRuntime.loadDefinitions")(func
     try: () => {
       const evaluation: Evaluation = { registered: [], open: true };
       forget(file);
+      reloadImports();
+      importsOf.set(`?${load}`, imports);
       return within(evaluate(url, evaluation), deadlineMs).finally(() => {
         evaluation.open = false;
+        importsOf.delete(`?${load}`);
         forget(file);
       });
     },
@@ -314,8 +354,17 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   let engineScope: Scope.Closeable | undefined;
   let running: ReadonlyArray<WorkflowDefinition> = [];
   let imported = false;
-  /** Each file as it was last looked at, so one that did not change is not loaded again. */
+  /** Each file and its local imports as last looked at, so one that did not change is not loaded again. */
   const seen = new Map<string, string>();
+  /** The local files each file imported when it last loaded. */
+  const helpers = new Map<string, ReadonlyArray<string>>();
+  const snapshot = (source: string, files: ReadonlyArray<string>) =>
+    Effect.map(
+      Effect.forEach(files, (file) =>
+        fileSystem.readFileString(file).pipe(Effect.option, Effect.map(Option.getOrNull)),
+      ),
+      (contents) => JSON.stringify([source, ...files.map((file, at) => [file, contents[at]])]),
+    );
   /** The last version of each file that loaded, which runs while a newer one does not. */
   const good = new Map<string, ReadonlyArray<WorkflowDefinition>>();
   /** Files that loaded or went away since, kept apart until the change as a whole is taken. */
@@ -421,13 +470,21 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   );
   /** The workflows the file at `from` defines, or what is wrong with it as the file `name`. */
   const load = Effect.fn("WorkflowRuntime.load")(function* (from: string, name: string) {
-    const definitions = yield* loadDefinitions(from, ++loads).pipe(
+    const load = ++loads;
+    const imports = new Set<string>();
+    const definitions = yield* loadDefinitions(from, load, imports).pipe(
       Effect.provideContext(services),
       Effect.result,
     );
-    return definitions._tag === "Failure"
-      ? ({ problem: loadProblem(definitions.failure, from, name) } as const)
-      : ({ definitions: definitions.success } as const);
+    const helpers = [...imports].toSorted();
+    if (definitions._tag === "Failure") {
+      return { problem: loadProblem(definitions.failure, from, name), helpers } as const;
+    }
+    // Alone and with no runs to keep, a file can only be wrong by defining a version twice.
+    const twice = definitionProblems([{ name, definitions: definitions.success }], [])[0];
+    return twice === undefined
+      ? ({ definitions: definitions.success, helpers } as const)
+      : ({ problem: { ...twice.problem, file: name }, helpers } as const);
   });
   /** What would run with these files, in the folder's order. */
   const gathered = (files: ReadonlyMap<string, ReadonlyArray<WorkflowDefinition>>) =>
@@ -468,10 +525,12 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     for (const name of present) {
       const file = path.join(directory, name);
       const source = yield* fileSystem.readFileString(file).pipe(Effect.option);
-      if (Option.isNone(source) || seen.get(name) === source.value) continue;
-      seen.set(name, source.value);
+      if (Option.isNone(source)) continue;
+      if (seen.get(name) === (yield* snapshot(source.value, helpers.get(name) ?? []))) continue;
       changed = true;
       const loaded = yield* load(file, name);
+      helpers.set(name, loaded.helpers);
+      seen.set(name, yield* snapshot(source.value, loaded.helpers));
       if (loaded.definitions === undefined) {
         broken.set(name, loaded.problem);
         pending.delete(name);
@@ -483,6 +542,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     }
     for (const name of [...seen.keys()].filter((known) => !present.includes(known))) {
       seen.delete(name);
+      helpers.delete(name);
       pending.set(name, null);
       broken.delete(name);
       changed = true;
@@ -567,6 +627,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   if (!(yield* Deferred.isDone(ready))) yield* boot([]);
 
   // The folder, not a file: an editor that saves by renaming replaces the file it was watching.
+  // Its subfolders too, where shared helpers live, so a helper edit alone reaches the rescan.
   // A watch that fails ends; `watchDirectoryPath` opens it again, and its first event rescans
   // for edits made while nothing was watching.
   const watchFolder = Stream.unwrap(
@@ -574,7 +635,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       const watching = yield* Deferred.make<void>();
       const onReady = () => Deferred.doneUnsafe(watching, Exit.void);
       return Stream.merge(
-        fileSystem.watch(directory, { onReady }).pipe(Stream.as(undefined)),
+        fileSystem.watch(directory, { onReady, recursive: !single }).pipe(Stream.as(undefined)),
         Stream.fromEffect(Deferred.await(watching)),
         { haltStrategy: "left" },
       );
