@@ -484,6 +484,11 @@ export function buildSidebarThreadMenuItems(
             },
           ]
         : []),
+      ...(state.botAction === "make"
+        ? [{ id: "make-bot" as const, label: resolve(msg("Make bot…")) }]
+        : state.botAction === "edit"
+          ? [{ id: "edit-bot" as const, label: resolve(msg("Edit bot…")) }]
+          : []),
       ...submenuOrSingle(
         {
           id: "organize",

@@ -115,3 +115,17 @@ describe("buildSidebarThreadMenuItems", () => {
     ]);
   });
 });
+
+describe("bot menu actions", () => {
+  it.each([
+    ["make", "make-bot"],
+    ["edit", "edit-bot"],
+  ] as const)("offers %s bot in the header and sidebar menus", (botAction, id) => {
+    for (const items of [
+      buildThreadActionMenuItems({ ...baseState, botAction }),
+      buildSidebarThreadMenuItems({ ...baseState, botAction, confirmsDelete: true }),
+    ]) {
+      expect(items.map((item) => item.id)).toContain(id);
+    }
+  });
+});
