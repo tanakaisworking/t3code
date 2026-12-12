@@ -440,9 +440,10 @@ const make = Effect.gen(function* () {
     // Not knowing whose worker the caller is must not let it past a paused bot or its limit.
     return yield* owningBot(callerThreadId, bots).pipe(
       Effect.mapError(
-        () =>
+        (cause) =>
           new BotDelegationRefused({
             message: "Could not tell which bot this thread works for, so no worker was started.",
+            cause,
           }),
       ),
     );
@@ -459,9 +460,10 @@ const make = Effect.gen(function* () {
     }
     const live = yield* liveWorkerCount(latest).pipe(
       Effect.mapError(
-        () =>
+        (cause) =>
           new BotDelegationRefused({
             message: "Could not count this bot's running workers, so no worker was started.",
+            cause,
           }),
       ),
     );

@@ -648,7 +648,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "bots-beta",
     title: msg("Bots"),
     to: "/settings/labs",
-    scope: "environment",
+    scope: "environment-defaults",
     searchTerms: [msg("beta bot coordinator workers delegate inbox needs you orchestration")],
   },
   {

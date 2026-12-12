@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema";
 
 export class BotDelegationRefused extends Schema.TaggedError<BotDelegationRefused>()(
   "BotDelegationRefused",
-  { message: Schema.String },
+  { message: Schema.String, cause: Schema.optional(Schema.Defect()) },
 ) {}
 
 export interface BotDelegationGuardShape {
