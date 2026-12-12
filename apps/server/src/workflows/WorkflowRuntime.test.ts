@@ -323,6 +323,59 @@ import * as Effect from "effect/Effect";
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+// A helper whose name ends in the file's name is named first in the stack, but is not the file.
+it.effect("a load error points at the file's line, not a helper whose name ends the same", () =>
+  Effect.gen(function* () {
+    const { fileSystem, at, runtime } = yield* setup();
+    yield* fileSystem.writeFileString(
+      at("_greet.ts"),
+      'export const fail = () => {\n  throw new Error("no");\n};\n',
+    );
+    yield* fileSystem.writeFileString(
+      at("greet.ts"),
+      'import { fail } from "./_greet.ts";\n\nfail();\n',
+    );
+    const { files } = yield* Effect.flatMap(
+      WorkflowRuntime.WorkflowDefinitions,
+      (definitions) => definitions.read,
+    ).pipe(Effect.provide(runtime), Effect.scoped);
+    assert.deepStrictEqual(
+      files
+        .find((file) => file.name === "greet.ts")
+        ?.problems.map((problem) => [problem.file, problem.line]),
+      [["greet.ts", 3]],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a definition without a payload is reported and keeps the other files' workflows", () =>
+  Effect.gen(function* () {
+    const { fileSystem, at, runtime } = yield* setup();
+    yield* fileSystem.writeFileString(
+      at("nopayload.ts"),
+      'T3.workflow("nopayload", { version: 1 }, () => Effect.succeed("hi"));\n',
+    );
+    yield* Effect.gen(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const started = yield* workflows
+        .start("hold", {}, { idempotencyKey: "h" })
+        .pipe(Effect.mapError(String), Effect.exit);
+      assert.isTrue(Exit.isSuccess(started), String(started));
+      const { files } = yield* Effect.flatMap(
+        WorkflowRuntime.WorkflowDefinitions,
+        (definitions) => definitions.read,
+      );
+      assert.include(
+        files
+          .find((file) => file.name === "nopayload.ts")
+          ?.problems.map((problem) => problem.message)
+          .join("\n") ?? "",
+        "payload",
+      );
+    }).pipe(Effect.provide(runtime), Effect.scoped);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 // Node keeps an imported module by its address, so a helper the file imports must load again too.
 it.live("a file loads again with the current version of the helpers it imports", () =>
   Effect.gen(function* () {
@@ -461,6 +514,53 @@ it.live("a load that cannot find a helper counts it among the files it imports",
         1,
       ]),
       stderr,
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("with no engine up, a change still keeps a version a waiting run needs", () =>
+  Effect.gen(function* () {
+    const changed = yield* Queue.unbounded<FileSystem.WatchEvent>();
+    let failing = false;
+    const store = Layer.effect(
+      WorkflowStore.WorkflowStore,
+      Effect.suspend(() =>
+        failing ? Effect.die(new Error("database temporarily unavailable")) : WorkflowStore.make,
+      ),
+    );
+    const { fileSystem, at, runtime } = yield* setup(
+      (fileSystem) => ({ ...fileSystem, watch: () => Stream.fromQueue(changed) }),
+      undefined,
+      undefined,
+      store,
+    );
+    yield* Effect.gen(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const problem = (matches: (problem: string | null | undefined) => boolean) =>
+        Workflows.wholeLists(workflows.watch).pipe(
+          Stream.filter((snapshot) => matches(snapshot.definition?.problem)),
+          Stream.runHead,
+        );
+      const held = yield* workflows.start("hold", {}, { idempotencyKey: "h" });
+      yield* workflows.waitFor(held.runId, (run) => run.status === "waiting");
+      // The replacement and the restore both fail, so no engine is left to ask about runs.
+      failing = true;
+      yield* fileSystem.writeFileString(at("greet.ts"), greet("hello"));
+      yield* Queue.offer(changed, { _tag: "Create", path: at("greet.ts") });
+      yield* problem((text) => text?.includes("engine did not start") === true);
+      yield* fileSystem.writeFileString(at("hold.ts"), greet("bye").replace('"greet"', '"bye"'));
+      yield* Queue.offer(changed, { _tag: "Update", path: at("hold.ts") });
+      failing = false;
+      yield* problem((text) => text?.includes("hold@1 is no longer defined") === true);
+      yield* workflows.signal({ runId: held.runId, wait: "go" }, "go on", { id: "s1" });
+      assert.equal(
+        (yield* workflows.waitFor(held.runId, (run) => run.status === "completed")).result,
+        "go on",
+      );
+    }).pipe(
+      Effect.provide(runtime),
+      Effect.scoped,
+      Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
