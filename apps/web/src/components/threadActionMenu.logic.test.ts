@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildThreadActionMenuItems, type ThreadActionMenuState } from "./threadActionMenu.logic";
+import type { ContextMenuItem } from "@t3tools/contracts";
+
+import {
+  buildSidebarThreadMenuItems,
+  buildThreadActionMenuItems,
+  type ThreadActionMenuState,
+} from "./threadActionMenu.logic";
 
 const baseState: ThreadActionMenuState = {
   canOperate: true,
   branch: null,
-  projectFilter: null,
   isPinned: false,
   isSettled: false,
   autoSettleEnabled: true,
@@ -76,5 +81,51 @@ describe("buildThreadActionMenuItems", () => {
     expect(items.find((item) => item.id === "archive")?.disabled).toBe(true);
     expect(items.find((item) => item.id === "turn-into-project")?.disabled).toBe(true);
     expect(items.find((item) => item.id === "continue-elsewhere")?.disabled).toBe(true);
+  });
+});
+
+describe("buildSidebarThreadMenuItems", () => {
+  it("keeps guest sharing, copying and triage open to read-only clients", () => {
+    const items = buildSidebarThreadMenuItems({
+      ...baseState,
+      canOperate: false,
+      canTriage: true,
+      grouped: false,
+      branch: "main",
+      canShareWithGuest: true,
+      canContinueElsewhere: true,
+      canMoveWorkspace: true,
+      confirmsDelete: true,
+    });
+    const disabled = (list: ReadonlyArray<ContextMenuItem>): string[] =>
+      list.flatMap((item) => [
+        ...(item.disabled ? [item.id] : []),
+        ...disabled(item.children ?? []),
+      ]);
+    expect(disabled(items)).toEqual([
+      "pin",
+      "rename",
+      "regenerate-title",
+      "organize",
+      "group",
+      "move-workspace",
+      "continue-elsewhere",
+      "archive",
+      "delete",
+    ]);
+  });
+});
+
+describe("bot menu actions", () => {
+  it.each([
+    ["make", "make-bot"],
+    ["edit", "edit-bot"],
+  ] as const)("offers %s bot in the header and sidebar menus", (botAction, id) => {
+    for (const items of [
+      buildThreadActionMenuItems({ ...baseState, botAction }),
+      buildSidebarThreadMenuItems({ ...baseState, botAction, confirmsDelete: true }),
+    ]) {
+      expect(items.map((item) => item.id)).toContain(id);
+    }
   });
 });
