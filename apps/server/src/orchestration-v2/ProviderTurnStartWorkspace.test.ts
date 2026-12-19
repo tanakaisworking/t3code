@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
 import * as ServerConfig from "../config.ts";
@@ -23,10 +24,10 @@ import * as WorktreeRestore from "../workspace/restoreMissingWorktree.ts";
 import * as TaskFolders from "../workspace/TaskFolders.ts";
 import * as TaskFolderStore from "../workspace/TaskFolderStore.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
-import { withWorkspaceLease } from "../workspace/workspaceLease.ts";
+import { withTurnStartLease } from "../workspace/workspaceLease.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
-import { layerRealGit } from "./ProviderTurnStartService.testkit.ts";
+import { layerRealGit } from "../../testkit/ProviderTurnStartFixtures.ts";
 import * as RuntimeLayer from "./runtimeLayer.ts";
 
 const layerProjectMetadata = ProjectEnrichmentService.layer.pipe(
@@ -291,9 +292,12 @@ it.effect(
 it.effect("leaves a managed non-Git directory with user files intact", () =>
   Effect.gen(function* () {
     const { fs, path, worktreePath, restore, thread } = yield* fixture;
+    const findRemovedWorktree = yield* WorktreeRestore.makeFindRemovedWorktree();
     yield* fs.makeDirectory(path.join(worktreePath, "node_modules"), { recursive: true });
+    assert.deepStrictEqual(yield* findRemovedWorktree(thread), Option.some(worktreePath));
     const notes = path.join(worktreePath, "notes.md");
     yield* fs.writeFileString(notes, "keep me");
+    assert.isTrue(Option.isNone(yield* findRemovedWorktree(thread)));
     yield* restore.restore(thread);
     assert.equal(yield* fs.readFileString(notes), "keep me");
     assert.isFalse(yield* fs.exists(path.join(worktreePath, ".git")));
@@ -353,7 +357,7 @@ it.effect(
     Effect.gen(function* () {
       const { fs, path, worktreePath, restore, thread } = yield* fixture;
       const entered = yield* Deferred.make<void>();
-      const started = yield* withWorkspaceLease(
+      const started = yield* withTurnStartLease(
         worktreePath,
         Effect.gen(function* () {
           const starting = yield* restore
