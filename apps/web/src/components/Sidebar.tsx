@@ -4031,6 +4031,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           {showThreadList ? (
             <SidebarBots
               scopedProjectKeys={scopedProjectKeys}
+              excludedEnvironmentIds={excludedEnvironmentIds}
               activeThreadKey={routeRowThreadKey}
             />
           ) : null}

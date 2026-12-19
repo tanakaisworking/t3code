@@ -53,17 +53,18 @@ function useOpenThread() {
  */
 export function SidebarBots(props: {
   readonly scopedProjectKeys: ReadonlySet<string> | null;
+  readonly excludedEnvironmentIds: ReadonlySet<string>;
   readonly activeThreadKey: string | null;
 }) {
   const summaries = useBotSummaries();
   const inbox = useBotInbox();
   useBotThreadFamilies(summaries);
-  const visible =
-    props.scopedProjectKeys === null
-      ? summaries
-      : summaries.filter((summary) =>
-          props.scopedProjectKeys?.has(`${summary.environmentId}:${summary.bot.projectId}`),
-        );
+  const visible = summaries.filter(
+    (summary) =>
+      !props.excludedEnvironmentIds.has(summary.environmentId) &&
+      (props.scopedProjectKeys === null ||
+        props.scopedProjectKeys.has(`${summary.environmentId}:${summary.bot.projectId}`)),
+  );
   if (inbox.length === 0 && visible.length === 0) return null;
   return (
     <div className="mx-0.5 mb-2 flex flex-col gap-px" data-testid="sidebar-bots">
