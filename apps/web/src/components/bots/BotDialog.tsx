@@ -7,8 +7,8 @@ import {
   BOT_MAX_CONCURRENT_WORKERS_LIMIT,
   BotId,
   DEFAULT_BOT_MAX_CONCURRENT_WORKERS,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/bots";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { T, useGT } from "gt-react";
 import { useEffect, useId, useState } from "react";
 import { create } from "zustand";

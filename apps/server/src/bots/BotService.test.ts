@@ -1,14 +1,13 @@
 // oxlint-disable t3code/no-mock-soup-in-tests -- Fork-only suite older than the rule; its settings and thread-shell stand-ins have no Story equivalent.
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { assert, describe, it } from "@effect/vitest";
-import {
-  BotId,
-  DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  type OrchestrationV2ServerCommand,
-  type OrchestrationV2ThreadShell,
-  ThreadId,
-} from "@t3tools/contracts";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { BotId } from "@t3tools/contracts/bots";
+import type {
+  OrchestrationV2ServerCommand,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
