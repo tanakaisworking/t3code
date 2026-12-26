@@ -1,11 +1,7 @@
-import {
-  type Bot,
-  botOwnerCandidate,
-  type EnvironmentId,
-  type ThreadId,
-  WS_METHODS,
-} from "@t3tools/contracts";
-import type { Atom } from "effect/reactivity";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type Bot, botOwnerCandidate } from "@t3tools/contracts/bots";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import type * as Atom from "effect/reactivity/Atom";
 
 import type * as EnvironmentRegistry from "../connection/registry.ts";
 import { threadKey } from "./entities.ts";

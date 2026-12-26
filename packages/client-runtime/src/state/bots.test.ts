@@ -1,4 +1,5 @@
-import { type Bot, BotId, EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type Bot, BotId } from "@t3tools/contracts/bots";
 import { describe, expect, it } from "vite-plus/test";
 
 import { botInboxItems, botThreadKeys, summarizeBots } from "./bots.ts";
